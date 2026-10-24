@@ -369,9 +369,37 @@ now within 3 standard errors (the martingale identity).
 The module `definedtarget/forward/fc2.py` uses the tables for the forecast models M5 and M6 of protocol FC2. The
 ledger froze FC2 on 2026-10-23. M5 and M6 run from the first origin of the monthly forecast check, 2026-10-30.
 
-### 1.13 Parts not built yet
+### 1.13 XX along two-factor paths
 
-- XX along two-factor paths, repriced each session, and the studies of v0.3.1 step 6.
+The module `definedtarget/xxdynamics.py` moves the index and the two variances together and marks XX at each
+session. The mark is the price of the model itself, so the paths and the mark come from one model. The function
+`pricetable.build_stack` builds tables at 32 remaining maturities, with equal steps in sqrt(tau). The function
+`pricetable.table_at` gives the table at any remaining maturity by cubic interpolation in sqrt(tau). At a session,
+all paths have the same remaining maturity, so one interpolation serves every path.
+
+The tests check four points:
+1. The interpolation adds at most 2e-5 for each unit of forward. On the test grid it added 5.4e-6.
+2. The start NAV is the NAV from the COS pricer, and the end NAV is the payoff.
+3. A bare call marked along the paths averages to its price now (the martingale identity).
+4. The size of the chunks of paths does not change one bit of the result.
+
+Below the first table of the stack (7 days to expiry), Black-76 at the instantaneous vol sqrt(v1 + v2) marks the
+legs. A table at one day does not converge. With a variance near 0, the density of the log price is sharp, and COS
+needed more than 131,072 terms.
+
+The script `scripts/xx_dynamics_study.py` gives the result in FINDINGS F25:
+- The mark of the model has no drift along the paths of the model. The slide rule drifts by -5% at mid-life.
+- The model passes both identities of the accuracy target. The bias of the Monte Carlo price is at most 0.03%. The
+  mark at 12 checkpoints is within 3 standard errors of the price now.
+- After a fall, the model raises the vol at XX's strike, and the rise decays in two to three quarters.
+
+The script `scripts/marking_d_study.py` marks the lives of F18 on real paths with the model (FINDINGS F26). The level
+of the strike vol agrees with 0.77 x VIX1Y on most days, but the model almost does not raise it in a fall.
+
+### 1.14 Parts not built yet
+
+- The other studies of step 6 (BACKLOG B38). They are the tornado of the parameters, B33 along the path, the
+  realized vol since 1950, and XX on bootstrap paths.
 
 ## References
 

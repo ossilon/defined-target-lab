@@ -73,6 +73,15 @@
   factor with nothing to measure. `simulate_two_model` refuses a model that is not a `DoubleHeston`. The study also
   prints a check added after the run: the paired difference against the constant, with weekly-block errors.
 
+### Added: XX along two-factor paths and its studies (step 6, part 2)
+- `definedtarget/xxdynamics.py` moves the index and both variances together and marks XX at each session at the
+  price of the model itself. `pricetable.build_stack` and `pricetable.table_at` give the tables at each remaining
+  maturity.
+- `scripts/xx_dynamics_study.py` and FINDINGS F25: the life of a buyer under the dynamics model, next to the constant
+  vol and the slide rule. It also gives the two identities of the accuracy target for the dynamics model.
+- `scripts/marking_d_study.py` and FINDINGS F26: the lives of F18 on real paths, also marked by the dynamics model.
+- Tests: `test_xxdynamics`.
+
 ### Added: two-factor price tables and the draft forecast model M5 (step 6, part 1)
 - `pricetable.build_two` and `pricetable.calls_two`: price tables for the two-factor model, with the implied
   variance on a grid of log-moneyness and the two vols. `pricers.cos_call_surface_two` prices the grid.

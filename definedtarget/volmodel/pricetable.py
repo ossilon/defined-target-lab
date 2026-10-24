@@ -216,6 +216,69 @@ def calls_two(table, k, v1, v2, return_outside=False):
     return (out, int(outside.size)) if return_outside else out
 
 
+@dataclass(frozen=True)
+class TableStack:
+    """Two-factor tables at remaining maturities tau_j = (u0 + j du)^2: even steps in sqrt(tau), so more tables near
+    expiry, where prices change fastest. iv[j] is table j's implied-variance array; `grid` holds the shared grid
+    (TwoFactorTable's fields except tau and iv)."""
+    u0: float
+    du: float
+    grid: dict
+    iv: np.ndarray = field(repr=False)
+
+    @property
+    def taus(self):
+        return (self.u0 + self.du * np.arange(self.iv.shape[0])) ** 2
+
+
+def build_stack(model, tau_max, n=32, tau_min=1.0 / 365.0, **grid):
+    """n tables from tau_min to tau_max (years), even in sqrt(tau); grid: build_two's keyword arguments."""
+    if not (isinstance(n, int) and n >= 4 and 0 < tau_min < tau_max):
+        raise ValueError("a stack needs n >= 4 tables and 0 < tau_min < tau_max")
+    u0 = math.sqrt(tau_min)
+    du = (math.sqrt(tau_max) - u0) / (n - 1)
+    tables = [build_two(model, (u0 + du * j) ** 2, **grid) for j in range(n)]
+    t0 = tables[0]
+    keys = ("k0", "dk", "ds1", "ds2", "nk", "ns1", "ns2", "params")
+    return TableStack(u0=u0, du=du, grid={k: getattr(t0, k) for k in keys}, iv=np.stack([t.iv for t in tables]))
+
+
+def table_at(stack, tau):
+    """The table at remaining maturity tau: a cubic Lagrange interpolation of the stack's implied variances in sqrt(tau)
+    over the four nearest tables (one-sided at the ends), exact at each stored maturity."""
+    taus = stack.taus
+    if not (taus[0] - 1e-12 <= tau <= taus[-1] + 1e-12):
+        raise ValueError(f"tau = {tau} lies outside the stack ({taus[0]:.6f} to {taus[-1]:.6f} years)")
+    n = stack.iv.shape[0]
+    x = (math.sqrt(max(tau, 0.0)) - stack.u0) / stack.du
+    j = int(round(x))
+    if abs(x - j) < 1e-12:
+        iv = stack.iv[min(max(j, 0), n - 1)]
+    else:
+        lo = min(max(int(math.floor(x)) - 1, 0), n - 4)
+        nodes = np.arange(lo, lo + 4)
+        w = [np.prod([(x - m) / (i - m) for m in nodes if m != i]) for i in nodes]
+        iv = w[0] * stack.iv[lo] + w[1] * stack.iv[lo + 1] + w[2] * stack.iv[lo + 2] + w[3] * stack.iv[lo + 3]
+    return TwoFactorTable(tau=float(tau), iv=iv, **stack.grid)
+
+
+def save_stack(stack, path):
+    """Write a stack to an .npz file (a cache: it depends only on the model and the grid)."""
+    g = stack.grid
+    np.savez(path, u0=stack.u0, du=stack.du, iv=stack.iv, params=np.array(g["params"], dtype=float),
+             ints=np.array([g["nk"], g["ns1"], g["ns2"]]), floats=np.array([g["k0"], g["dk"], g["ds1"], g["ds2"]]))
+
+
+def load_stack(path):
+    z = np.load(path)
+    k0, dk, ds1, ds2 = (float(v) for v in z["floats"])
+    nk, ns1, ns2 = (int(v) for v in z["ints"])
+    params = tuple(tuple(float(x) for x in row) for row in z["params"])
+    return TableStack(u0=float(z["u0"]), du=float(z["du"]), iv=z["iv"],
+                      grid={"k0": k0, "dk": dk, "ds1": ds1, "ds2": ds2, "nk": nk, "ns1": ns1, "ns2": ns2,
+                            "params": params})
+
+
 def calls(table, k, v, return_outside=False):
     """Undiscounted calls per unit forward at log-moneyness k and state variance v (arrays of equal length). States
     outside the grid are priced exactly by pricers.cos_prices; with return_outside=True also returns their count."""

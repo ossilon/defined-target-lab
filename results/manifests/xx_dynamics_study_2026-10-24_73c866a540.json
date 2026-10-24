@@ -1,0 +1,53 @@
+{
+ "argv": [],
+ "code": {
+  "definedtarget/__init__.py": "2c426c070e22a09e2a7bb68eae6e89c9093fb2f457b0cb418973946927c2e069",
+  "definedtarget/calendar.py": "326c930f3599c0f5d6b5b71aa85cda2d29f509506e4a0dc62f26651169d0a8ef",
+  "definedtarget/forward/__init__.py": "d4ceb70576e51c3247661d9a9b45147e3ead31fbe660874d6e957de2c7ba1b07",
+  "definedtarget/forward/external.py": "1acc90996841e0958833fc32d1647b6e7f422be3ffbd6f0983fab500c8c0e2a9",
+  "definedtarget/forward/fc2.py": "b733e5b6dcc466994b66a2d48714e1741b8862fc656cf5301ac6599f22f8e95a",
+  "definedtarget/forward/fetch.py": "cab688f2ef3fbb4d26cccf99ddf3cada5846dbd53cafa17a309f0e2396892aef",
+  "definedtarget/forward/forecast.py": "5234e41b0e58fa49cc2c0fa64277db07438b81a9f72cfd694fbec1eb27aff51a",
+  "definedtarget/forward/parse.py": "f641fc3a763e1dbf5befb190d4cee03babedf06cbceaf7598e3aebc5f4777d27",
+  "definedtarget/ledger.py": "90f71871214b8e19e7d7d014ac9d0691124f7e2f4e8e04b2af5162adebee445d",
+  "definedtarget/montecarlo/__init__.py": "1071aaadf944453a4820991835c86577f83918dc2b146c375e85ef5e8adcd339",
+  "definedtarget/montecarlo/manifest.py": "8b3c98f60d3dddc49053835191274a139b31241de4b806b76ef12b377e84f807",
+  "definedtarget/montecarlo/paths.py": "e0648bce8e3c182f031aec22ac36e61029775b62adc3750b4c1ffdb6bbf28279",
+  "definedtarget/montecarlo/rng.py": "fcce8bb63e35a00ad7c7b36fddf3a7e347963c603d0f4c8147b32a718a251ebc",
+  "definedtarget/pricing.py": "13854e1285404bc4730f66cc5a9c92aeb4c3bde3270aacc87f7cb4cd759779d4",
+  "definedtarget/sim.py": "27e77a0b5fa23bbeca5c164219c44f22876b4a278fd8b22138b4e32f4c1c7a74",
+  "definedtarget/volmodel/__init__.py": "93f65494e6ea689bda27823726a343ec4ceec01aa62025476611f5079b033df7",
+  "definedtarget/volmodel/black.py": "5e955bac679cbfb1e239d47d01dbb855b0e550bbb91a27a7b4299dd2e54dc593",
+  "definedtarget/volmodel/calibrate.py": "e8c19e43a09a9f506d0095fe2930015a92f1218f1291e7e5f2ccaf491052df10",
+  "definedtarget/volmodel/heston.py": "fa085e315f89be9df7a52535968de078428f075eaede14f4bc8ff4c232198673",
+  "definedtarget/volmodel/pricers.py": "1ecea9fde30303ed9ec54390a38d023545bb1087ea19b98977f3e58b9529e414",
+  "definedtarget/volmodel/pricetable.py": "4b52ebb40303e8b6dfebcd7e28749544ec470ddee99ff0dd29da43b17b157ffc",
+  "definedtarget/volmodel/stochvol.py": "a714e72713d901c8ef6e592cf06e19da5835980c9ebdb50578fe5200efb0ae46",
+  "definedtarget/volmodel/termstructure.py": "0e5e0f48010513455e7a232d5ede1184f72acd4385e2a38792dc6821282ec85b",
+  "definedtarget/xxdynamics.py": "6d7e3497e017caaeae187fa487a675ecb9adafdce4e59be943083e5ba0ca9486",
+  "definedtarget/xxpaths.py": "c4c878e06d0049f3b0dbb512f515d22c83d61bb893c918daf6b8caf5597a5458",
+  "scripts/xx_dynamics_study.py": "33715c748980e9acaaf53b3396754ad66dd58856b4edb5de5526110f81cc10b4"
+ },
+ "date_utc": "2026-10-24",
+ "deterministic": true,
+ "inputs": {},
+ "kind": "run manifest",
+ "name": "xx_dynamics_study",
+ "output": {
+  "lines": 31,
+  "sha256": "73c866a540abb2d4dbe7230a40d73f4af26afbad705e7510684044d5f9679ddf"
+ },
+ "seconds": 14039.9,
+ "seeds": [
+  2026
+ ],
+ "settings": {},
+ "versions": {
+  "numba": "0.68.0",
+  "numpy": "2.5.3",
+  "pandas": "3.0.6",
+  "python": "3.13.15",
+  "scipy": "1.18.1",
+  "system": "Windows"
+ }
+}

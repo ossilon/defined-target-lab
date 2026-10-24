@@ -657,3 +657,104 @@ Limits: 54 test days of thin trading. F23's model used the test window once befo
 form of the fit and the free slow drift came after F23; the protocol states each choice and the two fit-window
 drafts that came before it. The floor of the slow speed (1e-6 a year) is a model choice. The data limits of F23
 apply.
+
+**F25. The dynamics model marks XX along its own paths with no drift, as the accuracy target requires. Under it, a
+buyer at the published NAV ends above that NAV more often than under constant vol, but reaches 5x or 10x less
+often.** The script `scripts/xx_dynamics_study.py` measured this on 2026-10-24.
+
+The study uses the example of F17 (2026-10-13, the risk-neutral drift). The state of that day comes from its VIX
+family (VIX 15.27, VIX3M 17.96, VIX6M 19.92, VIX1Y 21.66). The vol of the model at XX's strike is 15.59% for M5 and
+16.71% for M6; the mark had 16.6%. So the model NAV at the start is 23.96 (M5) and 26.76 (M6), against 26.51
+published. XX is marked each session at the price of the model itself.
+
+| Marking | P(end > start) | P(end < 10% of start) | P(reach 2x / 5x / 10x) | Mean largest drawdown | Median longest underwater (sessions) | P(beats SPY) | P(end > 26.51, the published NAV) |
+|---|---|---|---|---|---|---|---|
+| Constant vol 16.6% (F17) | 23.1% | 71.5% | 49.3% / 16.7% / 3.7% | 93.9% | 628 | 21.1% | 23.1% |
+| Slide rule (F17) | 23.1% | 71.5% | 45.5% / 16.4% / 3.7% | 93.8% | 639 | 21.1% | 23.1% |
+| Dynamics model M5 | 29.4% | 63.0% | 47.8% / 10.2% / 1.2% | 89.3% | 528 | 26.9% | 28.4% |
+| Dynamics model M6 | 32.6% | 57.7% | 45.5% / 7.7% / 1.0% | 85.6% | 492 | 30.1% | 32.7% |
+
+The rows of F17 use 1 million paths and give the numbers of F17 again. M5 and M6 use 200,000 paths, so their
+probabilities have a standard error of about 0.1 points.
+
+The martingale gap of the bare option (the discounted mark divided by the price now, minus 1) at sessions 100, 400
+and 700 is -2.33%, -5.13% and -2.29% for the slide rule (SE 0.05% to 0.21%). For M5 it is +0.03%, -0.23% and -0.79%
+(SE 0.12% to 0.39%), and for M6 -0.03%, -0.16% and -0.43% (SE 0.11% to 0.37%). Each gap of the model is within 3 SE.
+
+The two identities of the accuracy target, for the dynamics model:
+1. The Monte Carlo price of XX's option at expiry (100 million paths, daily steps) against COS: the bias is +0.005%
+   for M5 (SE 0.021%) and -0.025% for M6 (SE 0.019%). Both pass: within 3 SE, and below 0.1%.
+2. The discounted mark at 12 checkpoints (sessions 67 to 804, 16 million paths): every gap is within 3 SE, for both
+   models. The SE stays at most 0.05% for M6. For M5 it reaches 0.050% at session 804, just above the limit. That is
+   a miss of precision by a hair, not a gap.
+
+The vol crush. The table gives the median change of the model's vol at XX's strike from day 0, in vol points, on
+paths that are at least 10%, 15% or 20% down at session 63:
+
+| Marking | Down 10% or more: sessions 63 / 126 / 252 | Down 15% or more | Down 20% or more |
+|---|---|---|---|
+| M5 | +2.45 / -0.92 / -1.77 | +6.12 / +0.77 / -1.08 | +9.51 / +3.83 / +0.02 |
+| M6 | +2.49 / -1.56 / -1.99 | +4.44 / -0.62 / -1.31 | +6.92 / +1.04 / -0.25 |
+| Slide rule | +1.00, and no decay | +1.54, and no decay | +2.12, and no decay |
+
+What it means:
+- The dynamics model passes both identities of the accuracy target (M5 with one SE a hair above its limit). With
+  F24, the model meets the whole target of v0.3.1.
+- At the published NAV, the buyer ends above it on 28% (M5) to 33% (M6) of the paths, against 23% under constant vol.
+  The model also reaches 5x and 10x much less often. Both come from the skew: a negative skew puts more probability
+  just above the strike and less far above it (the price of a digital option is the Black-76 digital minus vega
+  times the slope of the skew).
+- In a fall the model raises the vol at XX's strike, and the rise decays within two to three quarters (the fast
+  factor loses half of a shock in 50 days). After a fall of 20% in a quarter the rise is 9.5 points (M5), 3.8 a
+  quarter later, and 0 after nine months. The slide rule keeps its 1 to 2 points to expiry. F26 found a 63-session
+  slide near 0 on real paths: in the many small moves the skew wins, and in the few large falls the variance wins.
+- The drawdowns are smaller and shorter under the model (mean 89% against 94%), measured from the model's own NAV
+  at the start.
+
+Limits: the risk-neutral drift only, and one start state. The parameters of M5 and M6 are fitted, with the misfits of
+F24. The table grid left 0.22% (M5) and 0.72% (M6) of all marks outside, and COS priced those exactly. Black-76 at
+the instantaneous vol marks the last 4 sessions. 200,000 paths for the two rows of the model.
+
+**F26. On real paths from 2009 to 2026, the dynamics model puts the 3-year vol at XX's strike near 0.77 x VIX1Y on
+average. But it almost does not raise that vol in a fall, and it gives XX more upside in rallies.** The script
+`scripts/marking_d_study.py` measured this on 2026-10-23.
+
+The lives are those of F18: a synthetic XX starts at every 21st session, with 815 sessions of real S&P 500 closes
+ahead. This study uses the 166 lives from 2009-09-18 on, because each session needs all four indices. That is about
+5.3 separate spans. Five markings price the same lives. A, B and C are those of F18. D5 and D6 use the price of the
+FC2 models M5 and M6 at the state of each day, which comes from the four indices of that day.
+
+| Marking | Largest drawdown: median / p90 | Longest underwater (sessions): median / p90 | Highest NAV / start: median / p90 | Share that touched 2x |
+|---|---|---|---|---|
+| A constant vol | 89.3% / 99.4% | 437 / 662 | 2.97 / 6.89 | 75.3% |
+| B slide rule (1 point per 10% fall) | 89.8% / 99.4% | 455 / 688 | 2.81 / 6.89 | 72.3% |
+| C 0.77 x VIX1Y of each day | 82.5% / 98.5% | 458 / 702 | 2.88 / 6.89 | 75.3% |
+| D5 dynamics model M5 | 89.8% / 98.4% | 454 / 668 | 3.58 / 6.70 | 80.7% |
+| D6 dynamics model M6 | 93.5% / 98.8% | 458 / 668 | 3.34 / 6.30 | 79.5% |
+
+Over every life-session, the vol of the model at the strike divided by 0.77 x VIX1Y has a median of 1.01 for D5
+(5-95%: 0.70 to 1.61) and 1.06 for D6 (0.64 to 1.78). The measured slide of each marking (vol points per 10% fall
+of the S&P 500, daily changes and 63-session changes) is:
+
+| Marking | Daily | 63 sessions |
+|---|---|---|
+| C 0.77 x VIX1Y | 3.71 | 3.23 |
+| D5 | 1.41 | 0.09 |
+| D6 | -0.43 | -1.67 |
+| The listed December 2029 10,000 call (F12, trades 2024 to 2026) | about 1.1 | |
+
+What it means:
+- The dynamics model and 0.77 x VIX1Y agree on the level of the 3-year strike vol on most days. They do not agree
+  on how it moves.
+- In the model, a fall moves the fixed strike farther out of the money, down a steep skew. This cancels most of the
+  rise of the variance. So M5 almost does not raise the strike vol in a fall, and M6 (steeper skew, eta 2.48)
+  lowers it. The listed 3-year call rose by about 1.1 points per 10% fall (F12). So the model reacts too little, and
+  0.77 x VIX1Y reacts about three times too much.
+- In rallies the strike moves toward the money, up the skew, so the strike vol of the model rises. The median
+  highest NAV is 3.58 times the start under D5, against 2.88 under C.
+- In falls, C gives a cushion (the spike of VIX1Y lifts the mark; F18). The dynamics model does not, so its
+  drawdowns are as deep as those of A and B.
+
+Limits: 166 overlapping lives in about 5.3 separate spans, in one long rise of the market with three sell-offs (2011,
+2020, 2022). The rate and the dividend yield stay constant. The term structures of M5 and M6 saw part of this history
+(M5 the indices to 2019, M6 to 2026), so D is not out of sample. F12's slide comes from 2024-2026 trades only.
