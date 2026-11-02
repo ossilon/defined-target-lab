@@ -70,6 +70,9 @@ def cmd_forecast(a, log, store):
         return 2
     if fc.is_late(t, _now(a)):
         print("note: past the deadline; the entry will be marked late (it still counts)")
+    # the inputs FIRST: load_inputs fetches a fresh VIX file when no saved one holds t, and input_provenance reads the
+    # saved files without fetching (first FC1 run, 2026-11-02: the FC2 hook had put provenance first, which failed)
+    inputs = fc.load_inputs(t)
     provenance = fc.input_provenance(t)
     fc2_models = fc2.active(t)
     if a.dry_run and a.fc2_draft:                        # dry runs only: the draft FC2 models, before any freeze
@@ -81,7 +84,7 @@ def cmd_forecast(a, log, store):
             indices, provenance["fc2_indices"] = fc2.index_closes(t)
         except ValueError as err:                         # FC2 never blocks FC1 (code review, 2026-10-23)
             void = str(err)
-    record = fc.make_forecast(fc.load_inputs(t), T, a.paths, provenance=provenance, fc2_models=fc2_models,
+    record = fc.make_forecast(inputs, T, a.paths, provenance=provenance, fc2_models=fc2_models,
                               fc2_indices=indices, fc2_void=void)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "xb") as fh:                         # exclusive create: never overwrite a saved forecast

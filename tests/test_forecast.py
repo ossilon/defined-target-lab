@@ -207,7 +207,7 @@ def data_folder(root, nav_T="27", split=False):
 def args(**kw):
     from types import SimpleNamespace
     return SimpleNamespace(**{"origin": "2026-10-30", "void": None, "no_events": False, "dry_run": True,
-                              "target": None, "paths": fc.PATHS,
+                              "target": None, "paths": fc.PATHS, "fc2_draft": None,
                               "now": datetime(2026, 12, 2, 15, tzinfo=timezone.utc), **kw})
 
 
@@ -347,3 +347,20 @@ check("due marks an entry late after the deadline session's end, when given the 
              now=datetime(2026, 11, 3, 21, 1, tzinfo=timezone.utc))[0][4] is True)
 check("the saved forecast carries the code that computed it, and its log entry names that code",
       "code_sha256" in record and fc.forecast_entry(record)["code_sha256"] == record["code_sha256"])
+
+# Regression (the first real FC1 run, 2026-11-02): the command loads the inputs, which fetch a fresh VIX file when no
+# saved one holds the close, BEFORE it reads their provenance (the FC2 hook had swapped the two, and the run failed)
+calls = []
+saved = (fc.load_inputs, fc.input_provenance, fc.make_forecast, cli.fc2.active)
+try:
+    fc.load_inputs = lambda t, *a, **k: calls.append("inputs") or INP
+    fc.input_provenance = lambda t, *a, **k: calls.append("provenance") or {}
+    fc.make_forecast = lambda *a, **k: dict(record, origin="2026-10-30", target="2026-11-30")
+    cli.fc2.active = lambda t: {}
+    with tempfile.TemporaryDirectory() as tmp2:
+        tmp2 = Path(tmp2)
+        rc = q(cli.cmd_forecast, args(), tmp2 / "log.jsonl", tmp2 / "store")
+    check("the forecast command loads the inputs (which may fetch the VIX) before it reads their provenance",
+          rc == 0 and calls == ["inputs", "provenance"], (rc, calls))
+finally:
+    fc.load_inputs, fc.input_provenance, fc.make_forecast, cli.fc2.active = saved
