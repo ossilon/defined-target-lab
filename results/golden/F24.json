@@ -1,0 +1,202 @@
+{
+ "finding": "F24",
+ "kind": "golden aggregates",
+ "manifests": [
+  "vol_twofactor_study_2026-10-23_e17488bddf.json",
+  "vol_twofactor_study_2026-12-25_e17488bddf.json"
+ ],
+ "numbers": {
+  "B2 closer, days": [
+   52.0,
+   54.0
+  ],
+  "B2: drift, SE, eta, rho, RMSE": [
+   0.01948,
+   0.00863,
+   1.314,
+   -0.78,
+   0.4
+  ],
+  "C2: RMSE": 0.48,
+  "RMSE with the fast level at 5%, 95%": [
+   1.25,
+   1.25
+  ],
+  "against F23: mean, SE": [
+   -0.375,
+   0.053
+  ],
+  "against the constant: mean, SE": [
+   -0.254,
+   0.574
+  ],
+  "cost of a slow speed of 0.1, percent": 14.39,
+  "eta daily: fast, slow, pooled": [
+   1.278,
+   0.301,
+   0.856
+  ],
+  "eta weekly: fast, slow, pooled": [
+   1.072,
+   0.324,
+   0.727
+  ],
+  "fast long-run vol": 16.19,
+  "fast long-run vol, 5-95%": [
+   15.38,
+   16.77
+  ],
+  "fit RMSE VIX": 0.64,
+  "fit RMSE VIX1Y": 0.74,
+  "half-life": 50.0,
+  "kappa1": 5.0999,
+  "probe B2: slope, SE": [
+   -0.84,
+   0.03
+  ],
+  "probe B: slope, SE": [
+   -0.83,
+   0.04
+  ],
+  "probe traded: slope, SE": [
+   -0.67,
+   0.1
+  ],
+  "refits at the floor": 200.0,
+  "slow drift": 0.01733,
+  "slow drift, 5-95%": [
+   0.01436,
+   0.02275
+  ],
+  "trades": 157.0,
+  "weekly blocks": 36.0
+ },
+ "output_sha256": "e17488bddfa02f3d99884e4cccd024c2fe1eecf8a73be259d7623b769c95fec6",
+ "study": "vol_twofactor_study",
+ "tables": {
+  "accuracy": {
+   "0.77 x VIX1Y": [
+    2.1,
+    1.59
+   ],
+   "constant 16.6%": [
+    1.35,
+    0.68
+   ],
+   "one factor A (step 4)": [
+    1.32,
+    -1.12
+   ],
+   "one factor B (step 4)": [
+    1.39,
+    -1.2
+   ],
+   "slide rule (1.0 per -10%)": [
+    3.62,
+    -3.12
+   ],
+   "sticky strike + level shift": [
+    1.82,
+    -1.01
+   ],
+   "two factors A2": [
+    1.24,
+    -0.94
+   ],
+   "two factors B2 (primary)": [
+    1.25,
+    -0.96
+   ],
+   "two factors C2 (time-series eta)": [
+    1.01,
+    -0.56
+   ]
+  },
+  "indices": {
+   "VIX1Y": [
+    1.81,
+    3.24,
+    3.79,
+    3.27
+   ],
+   "VIX6M": [
+    1.15,
+    2.43,
+    2.11,
+    1.52
+   ]
+  },
+  "weekly": {
+   "full history (97) | dynamics, one factor B": [
+    0.35,
+    0.85,
+    0.13
+   ],
+   "full history (97) | dynamics, two factors B2": [
+    0.34,
+    1.29,
+    0.18
+   ],
+   "full history (97) | level shift": [
+    1.07,
+    0.17,
+    0.03
+   ],
+   "full history (97) | slide rule": [
+    0.39,
+    0.79,
+    0.17
+   ],
+   "full history (97) | sticky strike": [
+    0.42
+   ],
+   "test window (54) | dynamics, one factor B": [
+    0.27,
+    0.71,
+    0.18
+   ],
+   "test window (54) | dynamics, two factors B2": [
+    0.27,
+    0.95,
+    0.26
+   ],
+   "test window (54) | level shift": [
+    0.72,
+    0.11,
+    0.05
+   ],
+   "test window (54) | slide rule": [
+    0.34,
+    0.19,
+    0.24
+   ],
+   "test window (54) | sticky strike": [
+    0.3
+   ],
+   "test window, one-week pairs only (29) | dynamics, one factor B": [
+    0.25,
+    0.79,
+    0.25
+   ],
+   "test window, one-week pairs only (29) | dynamics, two factors B2": [
+    0.25,
+    1.08,
+    0.36
+   ],
+   "test window, one-week pairs only (29) | level shift": [
+    0.52,
+    0.21,
+    0.09
+   ],
+   "test window, one-week pairs only (29) | slide rule": [
+    0.29,
+    0.39,
+    0.38
+   ],
+   "test window, one-week pairs only (29) | sticky strike": [
+    0.28
+   ]
+  }
+ },
+ "verdict": "PASS"
+}

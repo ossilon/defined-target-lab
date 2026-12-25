@@ -1,5 +1,6 @@
 """Run manifests (definedtarget/montecarlo/manifest.py): what they record, what they never record, and the
-reproducibility check they enable.
+reproducibility check they enable. Added 2026-12-25 (audit of v0.3.1, S3-6 and S3-8): line endings do not change a
+code fingerprint, old manifests stay comparable, and a study can add the data files it reads.
 
 Judges: the output fingerprint equals SHA-256 of exactly what was printed; input and code fingerprints equal
 hashlib's; two identical runs give the same output, a changed print does not; a run that fails writes nothing and
@@ -83,6 +84,45 @@ with tempfile.TemporaryDirectory() as tmp:
     code = manifest.read(m5["path"])["code"]
     check("a module the run imported is fingerprinted, a file it never loaded is not, and a single-string pattern works",
           "lib/used_mod_v03.py" in code and "lib/unused_mod_v03.py" not in code and "code/a.py" in code, sorted(code))
+
+    # Line endings: the same code from an LF copy and from a Windows clone with CRLF
+    lf, crlf = tmp / "lf", tmp / "crlf"
+    for folder, text in ((lf, b"x = 1\ny = 2\n"), (crlf, b"x = 1\r\ny = 2\r\n")):
+        folder.mkdir()
+        (folder / "a.py").write_bytes(text)
+        (folder / "table.bin").write_bytes(b"\0" + text)
+    want = hashlib.sha256(b"x = 1\ny = 2\n").hexdigest()
+    prints = [manifest.code_fingerprints(f, "a.py", loaded=False) for f in (lf, crlf)]
+    check("code has the same fingerprint with LF and with CRLF: SHA-256 of the LF text", prints == [{"a.py": want}] * 2, prints)
+    check("a file with a zero byte is not text: its bytes count as they are",
+          manifest.sha256_code(crlf / "table.bin") == hashlib.sha256((crlf / "table.bin").read_bytes()).hexdigest()
+          != manifest.sha256_code(lf / "table.bin"))
+    old_lf = {"code": {"a.py": want}}                                                    # raw bytes, written before
+    old_crlf = {"code": {"a.py": hashlib.sha256(b"x = 1\r\ny = 2\r\n").hexdigest()}}      # 2026-12-25
+    check("an old manifest of the LF bytes matches both copies; one of the CRLF bytes still matches a CRLF copy",
+          manifest.code_changes(old_lf, lf) == manifest.code_changes(old_lf, crlf) == manifest.code_changes(old_crlf, crlf)
+          == [])
+    (crlf / "a.py").write_bytes(b"x = 1\r\ny = 3\r\n")
+    check("a changed line and a missing file are both named",
+          manifest.code_changes({"code": {"a.py": want, "gone.py": want}}, crlf) == ["a.py", "gone.py"])
+    data.write_bytes(b"date,close\r\n")
+    check("data files are fingerprinted byte for byte (CRLF is not LF)",
+          manifest.input_record(data)["sha256"] == hashlib.sha256(b"date,close\r\n").hexdigest())
+
+    # Inputs that a study finds while it runs
+    other = tmp / "sub"
+    other.mkdir()
+    (other / "inputs.csv").write_bytes(b"other bytes\n")
+    with manifest.run("adds", [], out, tmp, "code/a.py") as m6:
+        for path in (data, data, other / "inputs.csv"):
+            manifest.add_input(m6, "raw/prices.csv", path)
+        (tmp / "code" / "a.py").write_bytes(b"x = 'edited during the run'\n")
+    rec6 = manifest.read(m6["path"])
+    check("add_input: a file read twice is one entry, a second file under the same label gets a number",
+          rec6["inputs"] == {"raw/prices.csv": manifest.input_record(data),
+                             "raw/prices.csv #2": manifest.input_record(other / "inputs.csv")}, rec6["inputs"])
+    check("code is fingerprinted when the run starts: an edit during the run does not change the record",
+          rec6["code"]["code/a.py"] == hashlib.sha256(b"x = 2\n").hexdigest(), rec6["code"])
 
     before = sorted(out.iterdir())
 

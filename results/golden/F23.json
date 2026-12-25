@@ -1,0 +1,144 @@
+{
+ "finding": "F23",
+ "kind": "golden aggregates",
+ "manifests": [
+  "vol_holdout_study_2026-10-23_f483cc3f6a.json",
+  "vol_holdout_study_2026-12-25_f483cc3f6a.json"
+ ],
+ "numbers": {
+  "B: RMSE": 0.42,
+  "B: long-run vol, eta, rho": [
+   70.42,
+   1.144,
+   -0.851
+  ],
+  "fit RMSE VIX": 1.52,
+  "fit RMSE VIX1Y": 1.41,
+  "fit days": 2587.0,
+  "kappa": 0.1474,
+  "long-run vol": 54.9,
+  "pairs over a week, pairs": [
+   25.0,
+   54.0
+  ],
+  "probe daily: days, slope, SE": [
+   124.0,
+   -0.67,
+   0.1
+  ],
+  "probe weekly: slope, SE": [
+   -0.61,
+   0.1
+  ],
+  "refits, above 100%": [
+   200.0,
+   64.0
+  ],
+  "test days": 54.0,
+  "trades": 157.0
+ },
+ "output_sha256": "f483cc3f6ae90d6cbf2679a07ae612af43b5b279328522564aadc8e8b421e013",
+ "study": "vol_holdout_study",
+ "tables": {
+  "accuracy": {
+   "0.77 x VIX1Y": [
+    2.1,
+    1.59
+   ],
+   "constant 16.6%": [
+    1.35,
+    0.68
+   ],
+   "model A": [
+    1.32,
+    -1.12
+   ],
+   "model B (primary)": [
+    1.39,
+    -1.2
+   ],
+   "slide rule (1.0 per -10%)": [
+    3.62,
+    -3.12
+   ],
+   "sticky strike + level shift": [
+    1.82,
+    -1.01
+   ]
+  },
+  "indices": {
+   "VIX1Y": [
+    3.98,
+    6.39,
+    4.82
+   ],
+   "VIX3M": [
+    2.27,
+    2.91,
+    2.03
+   ],
+   "VIX6M": [
+    3.4,
+    4.9,
+    3.36
+   ]
+  },
+  "weekly": {
+   "full history (97) | dynamics (B)": [
+    0.35,
+    0.85,
+    0.13
+   ],
+   "full history (97) | level shift": [
+    1.07,
+    0.17,
+    0.03
+   ],
+   "full history (97) | slide rule": [
+    0.39,
+    0.79,
+    0.17
+   ],
+   "full history (97) | sticky strike": [
+    0.42
+   ],
+   "test window (54) | dynamics (B)": [
+    0.27,
+    0.71,
+    0.18
+   ],
+   "test window (54) | level shift": [
+    0.72,
+    0.11,
+    0.05
+   ],
+   "test window (54) | slide rule": [
+    0.34,
+    0.19,
+    0.24
+   ],
+   "test window (54) | sticky strike": [
+    0.3
+   ],
+   "test window, one-week pairs only (29) | dynamics (B)": [
+    0.25,
+    0.79,
+    0.25
+   ],
+   "test window, one-week pairs only (29) | level shift": [
+    0.52,
+    0.21,
+    0.09
+   ],
+   "test window, one-week pairs only (29) | slide rule": [
+    0.29,
+    0.39,
+    0.38
+   ],
+   "test window, one-week pairs only (29) | sticky strike": [
+    0.28
+   ]
+  }
+ },
+ "verdict": "MISS"
+}

@@ -2,7 +2,8 @@
 """v0.3.1 step 5: the two-factor Heston model under the fixed holdout, judged out of sample against step 4's one-factor
 model and the same benchmarks.
 
-    py -I scripts\\vol_twofactor_study.py <S&P 500 daily closes CSV> [--fit-only] [--boot N]      From target_funds/.
+    py -I scripts\\vol_twofactor_study.py <S&P 500 daily closes CSV> [--fit-only] [--boot N]
+                                         [--data-as-of YYYY-MM-DD]      From target_funds/.
 
 PROTOCOL (fixed 2026-10-23 and committed before any test-window number of the two-factor model was computed; the
 holdout and the accuracy target were fixed 2026-10-21 in the private v0.3.1 brief):
@@ -65,8 +66,10 @@ model with its constraint (both variances at 0 or above), which identifies theta
 a diagnostic. No two-factor number from a test window was computed before this protocol was committed.
 
 --fit-only prints the fit-window numbers only. Aggregates only; the data stay local; research, not investment advice.
+Added 2026-12-25 (audit of v0.3.1; the protocol above is unchanged): --data-as-of reads the saved file versions of a
+date, and the run manifest names every data file read (scripts/study_inputs.py). The published
+output (FINDINGS F24): --data-as-of 2026-10-23.
 """
-import argparse
 import math
 import sys
 from pathlib import Path
@@ -79,9 +82,9 @@ import numpy as np  # noqa: E402
 
 import vol_holdout_study as h4  # noqa: E402
 from definedtarget import curves, listedvols, marks  # noqa: E402
-from definedtarget.montecarlo import manifest  # noqa: E402
 from definedtarget.volmodel import calibrate, pricers, termstructure as ts  # noqa: E402
 from definedtarget.volmodel.heston import DoubleHeston, Heston  # noqa: E402
+from study_inputs import recorded  # noqa: E402
 
 SEED = 20261023
 STARTS = ((5.0, 0.02, 0.5, 0.01), (2.0, 0.01, 0.1, 0.003), (15.0, 0.04, 1.0, 0.03))
@@ -116,11 +119,7 @@ def describe(f):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser()
-    ap.add_argument("closes")
-    ap.add_argument("--fit-only", action="store_true")
-    ap.add_argument("--boot", type=int, default=200)
-    a = ap.parse_args(argv)
+    a = h4.arguments(argv)
 
     idx = {n: h4.load_index(n) for n in INDICES}
     days = sorted(set.intersection(*(set(idx[n]) for n in INDICES)))
@@ -333,8 +332,10 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    with manifest.run("vol_twofactor_study", sys.argv[1:], REPO / "results" / "manifests", REPO,
-                      ("scripts/vol_twofactor_study.py", "scripts/vol_holdout_study.py"), seeds=[SEED]) as run:
+    args = h4.arguments(sys.argv[1:])
+    with recorded("vol_twofactor_study", sys.argv[1:], args.data_as_of,
+                  ("scripts/vol_twofactor_study.py", "scripts/vol_holdout_study.py"), extra=[args.closes],
+                  seeds=[SEED]) as run:
         rc = main(sys.argv[1:])
     print(f"\nrun manifest: results/manifests/{run['path'].name}")
     sys.exit(rc)

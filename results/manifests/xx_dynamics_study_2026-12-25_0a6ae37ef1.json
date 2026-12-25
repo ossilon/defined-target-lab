@@ -1,0 +1,81 @@
+{
+ "argv": [
+  "--skip-identities",
+  "--data-as-of",
+  "2026-10-23"
+ ],
+ "code": {
+  "definedtarget/__init__.py": "2c426c070e22a09e2a7bb68eae6e89c9093fb2f457b0cb418973946927c2e069",
+  "definedtarget/calendar.py": "326c930f3599c0f5d6b5b71aa85cda2d29f509506e4a0dc62f26651169d0a8ef",
+  "definedtarget/forward/__init__.py": "d4ceb70576e51c3247661d9a9b45147e3ead31fbe660874d6e957de2c7ba1b07",
+  "definedtarget/forward/external.py": "e6a00c50fabc11ca3891a4f65094dc81aacd076db7b95af4b6a12edd54d89876",
+  "definedtarget/forward/fc2.py": "9ffa9a5f643b5152eb336f2ab2e9bc27b4aeca375df8c2c92a48ef7704621e80",
+  "definedtarget/forward/fetch.py": "cab688f2ef3fbb4d26cccf99ddf3cada5846dbd53cafa17a309f0e2396892aef",
+  "definedtarget/forward/forecast.py": "f54c37dacf8be281ac6a577f16912c69b20f09cc6dd5aa925ffa75fbe972a795",
+  "definedtarget/forward/parse.py": "f641fc3a763e1dbf5befb190d4cee03babedf06cbceaf7598e3aebc5f4777d27",
+  "definedtarget/ledger.py": "90f71871214b8e19e7d7d014ac9d0691124f7e2f4e8e04b2af5162adebee445d",
+  "definedtarget/montecarlo/__init__.py": "1071aaadf944453a4820991835c86577f83918dc2b146c375e85ef5e8adcd339",
+  "definedtarget/montecarlo/manifest.py": "c555004d58b9bd446b0f5bcefce03a14ab3ce442475a51d1dd0937b2cf3c6053",
+  "definedtarget/montecarlo/paths.py": "e0648bce8e3c182f031aec22ac36e61029775b62adc3750b4c1ffdb6bbf28279",
+  "definedtarget/montecarlo/rng.py": "fcce8bb63e35a00ad7c7b36fddf3a7e347963c603d0f4c8147b32a718a251ebc",
+  "definedtarget/pricing.py": "13854e1285404bc4730f66cc5a9c92aeb4c3bde3270aacc87f7cb4cd759779d4",
+  "definedtarget/sim.py": "27e77a0b5fa23bbeca5c164219c44f22876b4a278fd8b22138b4e32f4c1c7a74",
+  "definedtarget/volmodel/__init__.py": "93f65494e6ea689bda27823726a343ec4ceec01aa62025476611f5079b033df7",
+  "definedtarget/volmodel/black.py": "5e955bac679cbfb1e239d47d01dbb855b0e550bbb91a27a7b4299dd2e54dc593",
+  "definedtarget/volmodel/calibrate.py": "e8c19e43a09a9f506d0095fe2930015a92f1218f1291e7e5f2ccaf491052df10",
+  "definedtarget/volmodel/heston.py": "fa085e315f89be9df7a52535968de078428f075eaede14f4bc8ff4c232198673",
+  "definedtarget/volmodel/pricers.py": "1ecea9fde30303ed9ec54390a38d023545bb1087ea19b98977f3e58b9529e414",
+  "definedtarget/volmodel/pricetable.py": "1c64a05ad3bee4b3c31e1442a820deac67f3dc8ebcdc7c8a34823567c75ccaee",
+  "definedtarget/volmodel/stochvol.py": "a714e72713d901c8ef6e592cf06e19da5835980c9ebdb50578fe5200efb0ae46",
+  "definedtarget/volmodel/termstructure.py": "0e5e0f48010513455e7a232d5ede1184f72acd4385e2a38792dc6821282ec85b",
+  "definedtarget/xxdynamics.py": "6d7e3497e017caaeae187fa487a675ecb9adafdce4e59be943083e5ba0ca9486",
+  "definedtarget/xxpaths.py": "c4c878e06d0049f3b0dbb512f515d22c83d61bb893c918daf6b8caf5597a5458",
+  "scripts/study_inputs.py": "d35947b6016e045242593d557a8a5d43a8c4d0c504f297611b676f556d9c8d13",
+  "scripts/xx_dynamics_study.py": "e69427b8ff6305c3e8c08ffe3717b36b660d22258bce411fb59e6ae73f213346"
+ },
+ "date_utc": "2026-12-25",
+ "deterministic": true,
+ "inputs": {
+  "raw/cboe/2026-10-14/VIX1Y_History.csv": {
+   "bytes": 253495,
+   "file": "VIX1Y_History.csv",
+   "sha256": "5ef04e990f401099861011873e087ccc9d495185caf0b3708b745b226d4d44b9"
+  },
+  "raw/cboe/2026-10-14/VIX3M_History.csv": {
+   "bytes": 218968,
+   "file": "VIX3M_History.csv",
+   "sha256": "7d631c601dbbdf4fd70428605d847d9f72d5d1e1d2900041eed8b7685d1b86bb"
+  },
+  "raw/cboe/2026-10-14/VIX6M_History.csv": {
+   "bytes": 241000,
+   "file": "VIX6M_History.csv",
+   "sha256": "aa555166580e16d81e183a50e31ba2146a839505fc5e68abf0e8d7549cd24835"
+  },
+  "raw/cboe/2026-10-14/VIX_History.csv": {
+   "bytes": 473686,
+   "file": "VIX_History.csv",
+   "sha256": "75d688f9e8233d34bdd21b1fad55ba5bbd3b7afe54236b46e24d1d05bfc60bf6"
+  }
+ },
+ "kind": "run manifest",
+ "name": "xx_dynamics_study",
+ "output": {
+  "lines": 27,
+  "sha256": "0a6ae37ef178ec0b463c6a581955637de9c6a1edf4e8bf7f5853f9359fa5e4d4"
+ },
+ "seconds": 5661.2,
+ "seeds": [
+  2026
+ ],
+ "settings": {
+  "data_as_of": "2026-10-23"
+ },
+ "versions": {
+  "numba": "0.68.0",
+  "numpy": "2.5.3",
+  "pandas": "3.0.6",
+  "python": "3.13.15",
+  "scipy": "1.18.1",
+  "system": "Windows"
+ }
+}

@@ -2,7 +2,7 @@
 """F18 with a fourth marking: synthetic XXs on REAL S&P 500 paths, marked by the v0.3.1 dynamics model from each
 day's real VIX family (the depth pass's "F18 with marking D").
 
-    py -I scripts\\marking_d_study.py            From target_funds/. Inputs: data/external/spx_daily_library.csv
+    py -I scripts\\marking_d_study.py [--data-as-of YYYY-MM-DD]      From target_funds/. Inputs: data/external/spx_daily_library.csv
                                                  (S&P 500 closes) and the captured Cboe VIX, VIX3M, VIX6M, VIX1Y.
 
 Fixed before the first run (2026-10-23):
@@ -19,7 +19,11 @@ Fixed before the first run (2026-10-23):
   marking's vol at the strike (points per -10% of the S&P: daily changes on daily log returns, and 63-session changes),
   pooled over all lives.
 Prints aggregates only; research, not investment advice.
+Added 2026-12-25 (audit of v0.3.1; nothing above changed): the S&P 500 file comes from the data folder that
+DEFINEDTARGET_DATA names, --data-as-of reads the saved file versions of a date, and the run manifest names every data
+file read, the four Cboe files included. The published output (FINDINGS F26): --data-as-of 2026-10-23.
 """
+import argparse
 import io
 import math
 import sys
@@ -35,15 +39,15 @@ import pandas as pd  # noqa: E402
 import slide_rule_test as f18  # noqa: E402
 from definedtarget import pricing  # noqa: E402
 from definedtarget.forward import fc2, parse  # noqa: E402
-from definedtarget.montecarlo import manifest  # noqa: E402
 from definedtarget.volmodel import pricers, termstructure as ts  # noqa: E402
+from study_inputs import add_as_of, newest, recorded  # noqa: E402
 
 
 def index_frame():
     """All four Cboe indices on their common dates (decimal vols)."""
     out = None
     for name in fc2.INDICES:
-        rec = parse.saved_versions(None, f"{name}_History.csv")[-1]
+        rec = newest(f"{name}_History.csv")
         v = pd.read_csv(io.StringIO(parse.read_text(None, rec)))
         col = "CLOSE" if "CLOSE" in v.columns else v.columns[-1]
         d = pd.DataFrame({"date": pd.to_datetime(v["DATE"], format="%m/%d/%Y"), name: v[col].astype(float) / 100.0})
@@ -155,8 +159,10 @@ def main():
 
 
 if __name__ == "__main__":
-    with manifest.run("marking_d_study", sys.argv[1:], REPO / "results" / "manifests", REPO,
-                      ("scripts/marking_d_study.py", "scripts/slide_rule_test.py"),
-                      inputs={"spx": REPO / "data" / "external" / "spx_daily_library.csv"}) as run:
+    ap = argparse.ArgumentParser()
+    add_as_of(ap)
+    args = ap.parse_args(sys.argv[1:])
+    with recorded("marking_d_study", sys.argv[1:], args.data_as_of,
+                  ("scripts/marking_d_study.py", "scripts/slide_rule_test.py")) as run:
         main()
     print(f"\nrun manifest: results/manifests/{run['path'].name}")

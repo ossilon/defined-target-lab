@@ -2,12 +2,12 @@
 
 This file explains each mathematical model in the project. For each model it gives the assumptions, the formulas
 that the code uses, the tests that check the code, and the source of each formula. The file grows with the code.
-Release v0.3.1 adds the volatility model, one part at a time. Release v0.3.3 adds the earlier models: Black-76
+Release v0.3.1 adds the volatility model. Release v0.3.3 adds the earlier models: Black-76
 pricing, the fund engine, the Monte Carlo engine and the bootstrap.
 
 The notation follows the code. Time is in years. A variance of 0.04 is a volatility of 20%.
 
-## 1. The volatility model (v0.3.1, in progress)
+## 1. The volatility model (v0.3.1)
 
 The package is `definedtarget/volmodel/`. It imports only the Python standard library, numpy, numba, scipy and the
 sibling Monte Carlo package. It never imports the rest of this project, so other projects can use it as it is. Its
@@ -163,8 +163,10 @@ linear function of the variance now:
 
 The function `varswap.strip_variance` computes the strip from any price function. For the prices of the model, the
 strip must give E[W_T]. The file `tests/test_vol_varswap.py` checks this to 1e-9 in 22 cases. So one closed form
-checks the whole smile, the wings included. The fit to the real VIX family uses the discrete method of Cboe (v0.3.1,
-step 4).
+checks the whole smile, the wings included.
+
+The fit to the real VIX family treats each Cboe index as the variance-swap rate. It does not compute the discrete
+strip of Cboe, which leaves out the far strikes. So an index can sit a little below the rate.
 
 The rate does not depend on eta or rho. So the VIX family can identify only v0, theta and kappa. It can identify
 them only up to its longest tenor, one year (section 1.6).
@@ -338,15 +340,24 @@ The simulation. The function `stochvol.simulate_two` gives each factor its own Q
 correction. The two next variances are independent, so the correction is a product of one term for each factor. The
 random numbers of factor 1 are those of the one-factor simulation, so its variance path is the same, bit for bit.
 
-The script `scripts/vol_twofactor_study.py` holds the protocol. Its commit came before any test-window number. The
-result is in FINDINGS F24:
-- The slow factor does not revert in any of 200 bootstrap refits.
+The script `scripts/vol_twofactor_study.py` holds the protocol. Its commit came before any two-factor
+number from a test window. The one-factor results of F23 on the same 54 test days were already known. The result is in
+FINDINGS F24:
+- The slow factor does not revert in any of 200 bootstrap refits (175 of them converged).
 - From VIX and VIX3M alone, the model predicts VIX1Y out of sample with an error of 1.81 vol points. The one-factor
   model gives 3.24.
 - The model passes the accuracy target with an error of 1.25 vol points. The constant 16.6% gives 1.35, and the
-  difference is within the noise of the 54 test days. The gain over the one-factor model is clear. A bias of -0.96
-  points remains.
-- The smile needs an eta of 1.31. The time series of the indices shows 0.73. So the model does not fit both.
+  difference is within the noise of the 54 test days. It is closer than the one-factor model on 52 of those days.
+- The error is not steady. Its mean is -0.96 points: 0 in the first quarter of the test window and -1.76 in the last. In
+  that last quarter a constant 16.6% was closer.
+- The smile needs an eta of 1.31. The time series of the indices gives 0.73 for 2009 to 2019, and 1.27 or 0.60 for later
+  periods. The slow factor gives about 0.3 in each period. So one eta for both factors does not fit both sources.
+
+Two limits of the forecast models M5 and M6 (added 2026-12-25; numbers in FINDINGS F25):
+1. M6 does not price the indices that set its state. Its slow drift is 0.0126 a year in the states and 0.0738 a year in
+   the prices and the paths. Its own one-year index is above the VIX1Y index on every day, by 6.0 points on average. The
+   two drifts of M5 are 0.0173 and 0.0195, and its mean gap is +0.3 points. So read M6 as a sensitivity.
+2. Both models put more probability on a large fall than a constant vol does. No option in the fits tests that tail.
 
 ### 1.12 Price tables for two factors
 
@@ -360,8 +371,16 @@ Two choices come from measurements:
 1. The table stores the implied variance, not the vol. At short maturities the vol is close to
    sqrt(s1^2 + s2^2). That function has a cone at 0, which a cubic does not fit well. Its square has no cone.
 2. The step in k is 0.0125. Near the money at short maturities, the smile bends on a scale of sigma sqrt(tau). A
-   step of 0.025 gave an error of 4.8e-5 for each unit of forward at one month. A step of 0.0125 gave 8.7e-6 at one
-   month, 2.0e-6 at half a year and 6.4e-7 at 2.2 years. Smaller steps in the vols did not help.
+   step of 0.025 gave an error of 4.8e-5 for each unit of forward at one month. On 300 random states, a
+   step of 0.0125 gave 8.7e-6 at one month, 2.0e-6 at half a year and 6.4e-7 at 2.2 years. Smaller steps in the vols did
+   not help.
+
+The random states miss the worst case. Near the money, with both vols below about 12%, the error is larger. At 31 days
+it is up to 1.5e-4 (M5) and 2.9e-4 (M6) for each unit of forward. At 10 days it is up to 2.3e-4 and 3.2e-4. Farther
+than 0.05 from the money it is at most 6.7e-6.
+
+No published number changes. An earlier version gave only the errors of the random states
+(corrected 2026-12-25). The test is in `tests/test_vol_twofactor.py`.
 
 The tests mark the option along two-factor paths with these tables. Its mean at 0.5 and 2.0 years equals the price
 now within 3 standard errors (the martingale identity).
@@ -389,17 +408,51 @@ needed more than 131,072 terms.
 
 The script `scripts/xx_dynamics_study.py` gives the result in FINDINGS F25:
 - The mark of the model has no drift along the paths of the model. The slide rule drifts by -5% at mid-life.
-- The model passes both identities of the accuracy target. The bias of the Monte Carlo price is at most 0.03%. The
-  mark at 12 checkpoints is within 3 standard errors of the price now.
-- After a fall, the model raises the vol at XX's strike, and the rise decays in two to three quarters.
+- M6 passes both identities of the accuracy target. M5 passes the first and shows no gap in the second. But at one of
+  12 checkpoints the standard error of M5 is just above the 0.05% limit. So M5 misses the target on precision, not on
+  a gap.
+- After a fall of 10% or more, the median rise of the vol at XX's strike is gone one quarter later. After a fall of
+  20% or more, 3.8 points (M5) and 1.0 (M6) remain one quarter later, and none three quarters later.
+- The chance to beat SPY counts paths on which SPY loses about 99%. FINDINGS F25 gives it with and without them.
 
-The script `scripts/marking_d_study.py` marks the lives of F18 on real paths with the model (FINDINGS F26). The level
-of the strike vol agrees with 0.77 x VIX1Y on most days, but the model almost does not raise it in a fall.
+The script `scripts/marking_d_study.py` marks the lives of F18 on real paths with the model (FINDINGS F26). For a new
+3-year strike, the median ratio of the model's vol to 0.77 x VIX1Y is 0.93 (M5) and 0.99 (M6). The two agree within
+20% on 80% (M5) and 75% (M6) of the days, and within 10% on fewer than half.
 
-### 1.14 Parts not built yet
+Over 63 sessions M5 hardly raises the strike vol in a fall, except in the large fall of spring 2020. From day to day
+it raises it by 1.4 points for each 10% fall. M6 lowers it. F26 also compares the models with the listed call on equal
+terms.
 
-- The other studies of step 6 (BACKLOG B38). They are the tornado of the parameters, B33 along the path, the
-  realized vol since 1950, and XX on bootstrap paths.
+### 1.14 Known limits of the forecast models M5 and M6
+
+The method of protocol FC2 stays the same for all 39 origins. An independent audit found these limits in December 2026:
+- FC2 takes one QE step for each session. If the first session after the origin is three calendar days away, this
+  moves the one-month distribution of SPY. For the origin of 2026-10-30 the bias is up to 0.5 percentage points of
+  probability for M6 and 0.1 for M5. The SPY results of that month in the log move by 0.0001 or less.
+- The frozen text of FC2 says that M5 is 0.96 points too low at XX's strike. In the last quarter before the freeze it
+  was 1.76 points too low.
+- The target of the last origin (2029-12-31) is the expiry of the option. If the option expires worthless, many paths
+  share one growth value. Then the XX result depends on tiny differences in NAV. The final report shows the summary
+  with and without that entry.
+- Cboe changed its VIX close for 2026-11-30 after the deadline of that entry. The forecast uses the close that the
+  project saved by the deadline, as the rules require.
+
+### 1.15 The tests of the package
+
+Each part above names its own tests. Five more files cover the whole package:
+- `tests/test_vol_errors.py` checks the standard errors, the correlations and the RMSE of the smile fits.
+- `tests/test_vol_properties.py` checks random models. Their prices are finite, rise with the forward and with each
+  variance, and scale with the forward and the strike.
+- `tests/test_vol_studies.py` reads the holdout dates from the text of the protocol and compares them with the code.
+- `tests/test_golden_vol.py` compares the numbers in FINDINGS F12 and F23 to F27, in the README and in this
+  file with the saved output of each study. The numbers that the independent audit added come from its own record.
+- `tests/test_serial_errors.py` checks the standard errors for days that are not independent, and how often they hold.
+
+### 1.16 Parts not built yet
+
+- The other studies of step 6. They are the tornado of the parameters, the realized vol since 1950, and XX on
+  bootstrap paths. The last one is the gap along a path between the two ways to price (discrete dividends or one flat
+  yield).
 
 ## References
 

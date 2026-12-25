@@ -60,6 +60,37 @@ reliably from the simple model's 7.9% and 1.8%. Risk-neutral odds measure prices
 outperform cash, the real-world odds run higher. The figures come from one snapshot of delayed quotes (F10). A later
 study measures how often the S&P 500 has delivered such growth.
 
+## Status: December 2026
+
+- **XX is a small fund.** Its assets were about $1.6 million in October 2026. Its issuer announced the closure of other
+  small funds in November 2026 (example: the
+  [SEC filing of 2026-11-27](https://www.sec.gov/Archives/edgar/data/1976517/000139834426020870/fp0101864-1_497.htm)),
+  and those funds ended in December 2026. XX can close too. The page
+  [If XX closes](docs/CLOSURE.md) says what the lab does then.
+- **The first sell-off came.** From 2026-10-27 to 2026-12-15 the S&P 500 fell 10.7%. From 2026-10-30 to 2026-12-15, $1
+  in XX at NAV became $0.52, and $1 in SPY became $0.91. By 2026-12-21, $1 from 2026-10-30 was $0.74 in XX. (F26, F27)
+- **The forward test runs.** The ledger holds 20 frozen predictions of the first freeze and two more (H20, H21). It
+  holds no verdict yet.
+- **The monthly forecast check runs.** The [log](forward/forecast_log.jsonl) holds two forecasts and one outcome. The
+  log marks the outcome and the second forecast as late. One month cannot rank the six models.
+- **A data problem is open.** The captures of the listed options have no quotes for the closes from 2026-12-22 to
+  2026-12-24. If the quotes do not come back, five hypotheses end inconclusive (H13, H17, H19, H20 and H21).
+- **An independent audit checked v0.3.1.** It found errors in the text of five findings. FINDINGS.md says in each one
+  what changed. No verdict changed.
+
+### What the volatility release found
+
+- **When the S&P 500 falls, the 3-year volatility at XX's strike hardly moves on average.** It rises by about 0.3
+  points for each 10% fall. An earlier version said about 1 point. So do not expect volatility to cushion XX in a
+  fall. (F12)
+- **The volatility model passes its accuracy test, but its error grew.** The error is 1.25 volatility points over the
+  test window. In the last quarter of that window a constant volatility was closer. (F24)
+- **The model changes the odds of a buyer.** At the NAV of 2026-10-13, 28% of the model's paths end above the purchase
+  price, against 23% under constant volatility. Fewer paths reach 5x or 10x. These are risk-neutral odds, not
+  forecasts. (F25)
+- **In the first sell-off, XX's mark stayed near the listed 3-year call.** The listed quotes were too wide to show
+  more. (F27)
+
 ## XX ETF: headline facts
 
 The code here computes each fact from the issuer's public daily files and public market data.
@@ -109,6 +140,9 @@ The code here computes each fact from the issuer's public daily files and public
 | **Monte Carlo engine** (v0.3): seeded paths on the real trading calendar (lognormal or blocks of real S&P 500 history), on the CPU or an optional GPU, with error bars, exact-answer tests, no look-ahead and a run manifest for every study. It imports nothing XX-specific. Its interface stays provisional until v0.3.3: names and arguments may change. | `definedtarget.montecarlo` ([how it works and how to use it](docs/learn/06-the-monte-carlo-engine.md)) |
 | **XX path studies** (v0.3): what a holder lives through path by path (drawdowns, time below the price paid, the odds of reaching 2x / 5x / 10x), the volatility rule on real paths since 2007, and history's shape against the bell curve | `py -I scripts/xx_paths_study.py`, `slide_rule_test.py`, `effective_leverage_study.py`, `bootstrap_study.py` (FINDINGS F15-F19) |
 | **Monthly forecast check** (v0.3, protocol FC1; two more models from protocol FC2): the engine forecasts XX one month ahead under four models (six from 2026-10-30); a month later the log records where the real outcome landed | `py -I scripts/forecast_check.py due`, then `forecast`; a month later `outcome --no-events` after reviewing the issuer's notices (or `--void "..."`); `report` when `due` lists one |
+| **Volatility model** (v0.3.1): a two-factor Heston model of the S&P 500 with two independent pricers. It fits the VIX family and listed options, and it marks XX along its own paths. | `definedtarget/volmodel/` and `definedtarget/xxdynamics.py` ([the mathematics](docs/MODELS.md)); `py -I scripts/vol_twofactor_study.py`, `xx_dynamics_study.py`, `marking_d_study.py` (FINDINGS F20-F26) |
+| **XX against the listed call** (v0.3.1): how the fund and a listed 3-year call moved in the same sell-off. It needs your own captures of listed quotes. | `py -I scripts/xx_vs_listed_study.py` (FINDINGS F27) |
+| **Guards in the daily routine** (v0.3.1): one watches the captures of listed options. The other watches the SEC filings of the fund's trust for news of a closure. | `py -I scripts/daily.py` ([what happens if XX closes](docs/CLOSURE.md)) |
 | **Plain-English explainers** | [docs/learn/](docs/learn/01-what-is-a-call.md) |
 
 
@@ -123,6 +157,8 @@ pip install numpy pandas numba scipy
 py -m definedtarget calc --price 25 --spot 760 --iv 0.17 --rate 0.048 --as-of 2026-10-01
 py tests/run_tests.py
 ```
+
+To run the test files side by side, add `--jobs 8` to the last command.
 
 For the daily tracker, read [data/README.md](data/README.md). The scripts download the issuer's public files and
 public market data into your own `data/` folder. Run every script that reads downloaded files with `py -I`
@@ -179,12 +215,18 @@ change earlier lines. The test
 
 - Whether the S&P 500 closes above 10,000 on January 10, 2030.
 - The prices the fund pays and receives in trades (the issuer publishes only its model marks).
+- Whether the fund lives until 2030. A small fund can close at any time.
+- What XX does in the next sell-off. The lab has seen one, and one sell-off is one observation.
+- How likely a crash is. The volatility models put odds on a fall of 50% or more, but no option in their fits tests
+  those odds.
+- The price at which you can trade. The listed prices here come from quotes with a delay, and the quotes are wide.
 - The roll rule for the next target period (unpublished).
 - Your tax position.
 
 ## Data, licenses and attribution
 
-- This repository contains no data. The scripts download each user's own copy.
+- This repository contains no licensed data. It holds statistics of the studies only. The scripts download each user's
+  own copy of the data.
 - Fund files: Roundhill Investments' public website (informational use; republishing requires their permission).
 - Volatility indices: Cboe. Interest rates: US Treasury (public domain). SPY dividends and past closes: files each
   user adds from a source they may use (data/README.md). F10's listed-option quotes: the author's TradingView
@@ -201,6 +243,6 @@ each one comes with its method, so anyone can check it.
 If you use these tools or findings, please cite:
 
 > ossilon (2026). *defined-target-lab: open tools to price, forward-test and simulate defined-target call ETFs*,
-> version 0.1.0. https://github.com/ossilon/defined-target-lab
+> version 0.3.1. https://github.com/ossilon/defined-target-lab
 
 GitHub's "Cite this repository" button gives the same reference in other formats ([CITATION.cff](CITATION.cff)).

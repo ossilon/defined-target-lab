@@ -4,7 +4,7 @@ A result counts only after this file records it, with the code that produced it,
 
 ## Build log
 
-**S0, 2026-10-14 (Opus 5.5, high).**
+**S0, 2026-10-14.**
 - First capture: 4 latest-day Roundhill files, 10 holdings days (2026-09-30 to 10-13), 4 fund
   documents, Cboe VIX/VIX3M/VIX6M/VIX1Y and Treasury par curves for 2024-2026. A second run returned "unchanged"
   for every file (idempotent).
@@ -13,24 +13,23 @@ A result counts only after this file records it, with the code that produced it,
 - With the user's OK, a daily routine (`scripts/daily.py`) and a local scheduled task (Tuesday to Saturday, after
   Roundhill's updates) went live; the first run succeeded.
 
-**S1, 2026-10-14 (Opus 5.5, xhigh; audit A1 on Sonnet 5.5, xhigh).**
+**S1, 2026-10-14 (with audit A1).**
 - Built: curves (Treasury par-to-zero bootstrap), dividends (SPY ex/pay dates, projection, escrowed and continuous
   forwards), pricing (numba Black-76, Greeks, implied-vol solver), valuation, ratio, spec + funds/xx.json, marks.
 - Speed (after compilation; single-threaded, one core of an Intel Core i7-13700K with 16 cores / 24 threads;
   median of 7 runs on 2026-10-14; numba 0.68, numpy 2.5.3, Python 3.13.15): 1M option prices in 0.033 s
   (range 0.033-0.035); 1M implied vols in 0.34 s (range 0.338-0.342).
-- **Audit A1** ran on **Sonnet 5.5 at xhigh** instead of the agreed Fable 5.1, because the Fable usage limit was
-  reached (user decision). Verdict: **usable with caveats**. Independent code (its own calendar, bootstrap and
-  Black-76) reproduced the 2026-10-13 implied vol (16.60845% vs 16.60847%), every Greek, and all 10 days' implied
-  vols to 2e-7. The corrections appear below (F1, F4, F6, F7, F8, F9) and in the code: the box rate now uses the
+- **Audit A1** was an independent audit. Verdict: **usable with caveats**. Independent code (its own calendar,
+  bootstrap and Black-76) reproduced the 2026-10-13 implied vol (16.60845% vs 16.60847%), every Greek, and all 10
+  days' implied vols to 2e-7. The corrections appear below (F1, F4, F6, F7, F8, F9) and in the code: the box rate now uses the
   effective date; a dividend-growth sensitivity runs every day; a stale curve (> 5 days), stale dividends
   (> 100 days), a missing spot or a NaN implied vol now stop the run; tests pin the headline values; real-data
   tests moved to the git-ignored `tests/realdata_local.py`; `scripts/scan_identifiers.py` removes personal
-  identifiers. A Fable re-audit of the pricing core runs before v0.2 builds on it.
+  identifiers. A second independent audit of the pricing core runs before v0.2 builds on it.
 - Tests after the fixes: 148 checks, 0 failures (130 public checks on synthetic numbers + 18 real-data checks that
   run locally from the git-ignored `tests/realdata_local.py`).
 
-**S2, 2026-10-14 (Opus 5.5, high; no audit at this step).**
+**S2, 2026-10-14 (no audit at this step).**
 - Renamed the package `targetfund` → `definedtarget` (user decision); tests unchanged.
 - Built: `analytics` (break-evens, required growth, lognormal odds and outcome percentiles; checked against a
   2M-path simulation), `report` (daily one-page report, Markdown + HTML, with daily attribution), `calc` + CLI
@@ -41,14 +40,13 @@ A result counts only after this file records it, with the code that produced it,
   before freezing.
 - Tests: 184 checks, 0 failures. Identifier scan: 0 problems in 56 publishable files.
 
-**S3, 2026-10-14/15 (Opus 5.5, high, then xhigh for the audit fixes; audit A2 on Sonnet 5.5, xhigh).**
+**S3, 2026-10-14/15 (with audit A2).**
 - Froze protocol P1 and 20 hypotheses on 2026-10-14 (the ledger records the exact UTC time); OpenTimestamps
   stamped the frozen bytes.
 - Release prep: MIT license, `pyproject.toml`, CHANGELOG, CITATION.cff, a license guard in the test suite, an
   active-voice pass over code comments, version 0.1.0. Added F10 and F11 (exploratory).
-- **Audit A2** ran on **Sonnet 5.5 at xhigh** (the Fable limit was reached again; user decision). Verdict: safe for
-  a private repository, not yet public. It re-derived the 2026-10-13 implied vol (0.1660847), every exploratory
-  number in the ledger and the F10 ladder with its own code. Fixed after it: the ledger keeps its line endings
+- **Audit A2** was an independent audit. Verdict: safe for a private repository, not yet public. It re-derived the
+  2026-10-13 implied vol (0.1660847), every exploratory number in the ledger and the F10 ladder with its own code. Fixed after it: the ledger keeps its line endings
   and `.gitattributes` protects them (the timestamp proof would otherwise fail after upload); a test pins the
   frozen bytes; the daily tracker prices the days it can and lists the rest (a fresh copy stopped on day one);
   the scanner matches .gitignore the way git does and allows the author's handle only in the attribution lines;
@@ -201,9 +199,21 @@ that lasted would have added 0.37. One span cannot separate a fading slide from 
 smaller than the noise one would expect over nine days of independent changes (about 0.5 points). Hypotheses H8
 (day to day) and H14 (10-session spans) test both from 2026-10-14.
 
-**F12. When the S&P falls, the 3-year volatility at XX's strike rises only about 1 point per 10% fall: a fifth of
-what one-year volatility does.** Measured 2026-10-17 for the browser simulator's "vol follows the S&P" default.
-The slide is the change in implied volatility (points) for a 10% fall, from a regression on the S&P's log return.
+**F12. When the S&P falls, the 3-year volatility at XX's strike hardly moves on average. At the time of each trade, it
+rises by 0.3 points per 10% fall between trades (SE 0.24), and by about 0 at weekly spacing.** Measured on 2026-10-17
+for the browser simulator's "vol follows the S&P" default. Corrected on 2026-12-25, after an independent audit.
+
+What an earlier version said, and why it changed:
+- It said that this volatility "rises only about 1 point per 10% fall: a fifth of what one-year volatility does". It
+  also said that "+1.1 is more likely too low than too high". Both statements were wrong.
+- Each implied vol pairs the price of an earlier trade with the closing index. If the index falls after the trade, the
+  computed vol is too high. If the index rises, the vol is too low. So this timing error pushes the slide up, not
+  toward zero.
+- The last trade comes at a median of 2.8 hours before the close. Then 37% of the day's move is still to come.
+- No verdict changes. The frozen texts that quote the first version stay as they are.
+
+The slide is the change in implied volatility (points) for a 10% fall. It comes from a regression on the S&P's log
+return. This is the table of the earlier version. It uses the closing index:
 
 | Series | Span | Window | Slide per -10% (standard error) | R² |
 |---|---|---|---|---|
@@ -214,29 +224,57 @@ The slide is the change in implied volatility (points) for a 10% fall, from a re
 | ... last trade of each month | same | monthly | -0.3 (0.33) | 0.02 |
 | VIX1Y on the same traded days | same | consecutive trades | +5.0 (0.21) | 0.69 |
 
-The listed call has the same strike as XX's option (S&P 10,000 ≈ SPY 995.01) and an expiry three weeks earlier, so
-its implied vol is the closest public proxy for XX's: in late September 2026 it traded at 17.0-17.3%, against the
-vendor's 16.4-16.9% marks for XX. Its slide is about 0.2 times VIX1Y's on the same days; 0.2 × VIX1Y's 19-year +4.6
-gives a similar +0.9. In the April 2025 sell-off the S&P fell 13.6% (2025-03-07 to 04-08) and this vol rose 2.3
-points (14.0% to 16.3%), then fell back to 13.5% on the next day's rebound. So the response is real but small and it
-fades: at monthly spacing it is indistinguishable from zero (26 months; wide error).
+Those standard errors treat the pairs as independent. With an error that allows for serial correlation, the SE of the
+first listed row is about 0.4, not 0.13. The code of today gives +1.2 for that row. The rate conventions of the first
+run probably differed.
 
-What it means: XX's "volatility cushion" in a crash is small, and the slide you assume decides a crash scenario.
-On the 2026-10-13 example (simulator model), an instant 10% fall takes NAV down 45.8% with no vol change, 38.4% with
-the measured +1.0 point, and only 10.0% if XX's vol jumped like VIX1Y (+4.6). The simulator uses +1.0 point per
--10% as its default slide, with the switch and slider to try others (VIX1Y's +4.6 is the upper reference). Caveats: thin trading
-(often one contract a day), each day's last trade is not at the index close, rates and the dividend yield are
-assumed (Treasury zero curve; SPY's trailing 12-month yield), and F11 saw the vendor's marks move the other way
-over ten closes. Data stay local (TradingView quotes and Cboe's VIX1Y file); only these statistics are published.
-Code: `scripts/measure_vol_slide.py` (the VIX1Y rows, from your own closes and Cboe's free file).
-More caveats (audit B10b): each implied vol comes from a trade made before the close it is paired with, so the
-S&P returns carry noise and the regression slope is pulled toward zero: +1.1 is more likely too low than too high.
-The April 2025 episode alone ran about +1.6 to +1.7 points per 10% fall. A fixed strike also slides further out of the money
-as the S&P falls, and the skew (F10) lowers its vol by about 1.7 points per 10%, which helps explain why this slide
-is so much smaller than at-the-money measures. The simulator applies the slide symmetrically, so the rally side is
-an extrapolation (F11 saw the vendor's marks move the other way over ten closes). The monthly estimate cannot tell
-+1 from zero either way.
+The corrected table uses the index at the time of each trade (248 days, 2024-08-16 to 2026-09-30). Its errors allow for
+serial correlation. Both columns use the same pairs:
 
+| Pairs of trades of the listed call | With the closing index | With the index at the time of the trade (SE) |
+|---|---|---|
+| Consecutive trades | +1.15 | +0.3 (0.24) |
+| Consecutive trades, days with 5 or more contracts | +1.05 | +0.15 (0.21) |
+| Weekly | +0.8 | -0.05 (0.17) |
+| Monthly | -0.3 | -0.2 (0.3) |
+| About 63 sessions apart | +0.3 | +0.3 (0.14) |
+
+These errors are too small for some rows. `scripts/serial_errors.py` makes data with a known truth and counts how often
+an interval of 1.96 errors holds it. For 97 independent pairs (about the weekly row) it does so 92% of the time. For
+216 pairs that overlap, as in the last row, it does so 60% of the time. The error of that row is about half of the true
+one.
+
+One episode is different. The pairs from March to May 2025 give +1.0 (SE 0.13, 28 pairs). All other pairs give -0.2
+(SE 0.17).
+
+At the trade times, the vol was 14.4% on 2025-03-07 and 15.7% on 04-07, when the S&P was 12.7% lower. It was
+15.3% on 04-08 and 14.8% on 04-09. The earlier version gave 14.0%, 16.3% and 13.5% for 03-07, 04-08 and 04-09. The start
+date matters too. From the high of 2025-02-19 to 04-07 the S&P fell 18.9%, and the vol rose only 0.9 points.
+
+The listed call has the same strike as XX's option (S&P 10,000 ≈ SPY 995.01) and an expiry three weeks earlier. So its
+implied vol is the closest public proxy for XX's. In late September 2026 it traded at 17.0-17.3%, against the vendor's
+16.4-16.9% marks for XX.
+
+What it means:
+- XX's "volatility cushion" in a crash is small, and the slide that you assume decides a crash scenario. On the
+  2026-10-13 example (simulator model), an instant 10% fall takes NAV down 45.8% with no vol change. It takes NAV down
+  about 44% at a slide of +0.3, and 38.4% at +1.0. If XX's vol moved like VIX1Y (+4.6), the fall is only 10.0%.
+- The simulator uses +1.0 point per -10% as its default slide. This is an assumption for a crash, not a measured
+  average. In the trades of the listed call, only spring 2025 supports it. The switch and the slider let you try
+  others.
+- A fixed strike moves further out of the money as the S&P falls. The skew (F10) then lowers its vol by about 1.7 points
+  per 10%. This helps to explain why the slide is so much smaller than that of VIX1Y.
+
+Limits:
+- Trading is thin, often one contract a day.
+- The times of the trades come from intraday bars that the project got after the first version. The repository
+  holds the estimator of the errors, but not the script of this check, because the bars stay private.
+- Rates and the dividend yield are assumptions (Treasury zero curve; SPY's trailing 12-month yield).
+- F11 saw the vendor's marks move the other way over ten closes. The simulator applies the slide to rises and falls
+  alike, so the rally side is an extrapolation.
+
+Data stay local (TradingView quotes and Cboe's VIX1Y file). This file gives only statistics. Code:
+`scripts/measure_vol_slide.py` (the VIX1Y rows, from your own closes and Cboe's free file).
 
 **F13. Over stretches as long as XX's life, the S&P has cleared XX's break-even about a third to a half of the
 time.** Measured 2026-10-17 for the simulator's odds rows (`scripts/history_windows.py`, Shiller's monthly data).
@@ -372,11 +410,12 @@ risk-neutral profit chance (23.1%) matches the 23% that F13 read from the option
 The martingale gap (the bare option: no fee, no cash; risk-neutral drift; 1 million paths, seed 2026, printed by
 `scripts/xx_paths_study.py` since 2026-10-18): under constant vol the discounted mark averages to today's price, as it
 must (+0.03%, +0.07%, +0.23%, +0.12% at sessions 100, 400, 700 and expiry; all within 1.1 standard errors). With the
-slide rule it does not: -2.33% (SE 0.05%), -5.13% (0.13%), -2.29% (0.21%), then +0.12% at expiry. A vendor
-whose marks followed this rule would show XX's mid-life NAVs below what today's option price implies, on average.
-Either the rule is not how the market moves long-dated vol (F12 measured it on two years of one listed option), or
-today's price embeds a dynamic the rule leaves out (the skew moving with the index). This is the project's
-first open mystery; the v0.3.x vol model and the real-path test against VIX1Y are where it gets resolved.
+slide rule it does not: -2.33% (SE 0.05%), -5.13% (0.13%), -2.29% (0.21%), then +0.12% at expiry. A vendor whose marks
+followed this rule would show XX's mid-life NAVs below what today's option price implies, on average.
+
+Either the rule is not how the market moves long-dated vol, or today's price embeds a dynamic that the rule leaves
+out. One example is a skew that moves with the index. F12, corrected 2026-12-25, finds a slide of about 0.3, not 1.
+This was the project's first open mystery. F22 and F25 answer it: a model with a random variance has no such gap.
 
 Caveats: lognormal paths at one vol; fee taken by selling options, cash flat (sim.py's model, not the full fund
 engine); no FLEX trading costs, closure or roll scenarios; touch probabilities count every session, which is not a
@@ -405,11 +444,11 @@ VIX1Y-marked life than constant vol is. Measured on these data, 0.77 x VIX1Y ris
 (daily changes; 3.27 over 63 sessions), against the rule's 1.00, consistent with F12's 4.6 points for VIX1Y itself.
 
 What it says about the F17 mystery: in the long rallies vol fell as the S&P rose, and both moving-vol markings peak
-lower than constant vol (median 2.51-2.52x against 2.67x): the mechanism behind F17's mid-life gap (a cut to vol
-when the option is most sensitive to it) appears on real paths too. In the crashes vol spiked and cushioned the
-mark (median drawdown 84% against 91%). Which vol is right for XX's own option is still open: F12 found the listed
-3-year strike vol moving about 1 point per -10%, far less than VIX1Y; the frozen hypotheses H4 and H10 test the
-vendor's marks directly.
+lower than constant vol (median 2.51-2.52x against 2.67x): the mechanism behind F17's mid-life gap (a cut to vol when
+the option is most sensitive to it) appears on real paths too. In the crashes vol spiked and cushioned the mark
+(median drawdown 84% against 91%). Which vol is right for XX's own option is still open. F12 finds that the listed
+3-year strike vol moves far less than VIX1Y: about 0.3 points per -10%. An earlier version of F12 said about 1 point
+(corrected 2026-12-25). The frozen hypotheses H4 and H10 test the vendor's marks directly.
 
 Consequence for the engine's outputs: XX's path statistics (drawdowns, peaks, touches) carry a model-risk band from
 the vol rule of several points; report them under at least two vol rules until H4/H10 or the v0.3.x vol model
@@ -514,8 +553,9 @@ the expected value of the mark divided by the price now, minus 1.
 | 2.50 | -0.052% | 0.047% |
 
 What it means:
-- On daily steps the QE-M scheme has no measurable bias. Even on steps of 63 sessions, QE and QE-M stay within
-  0.05 vol points. The Euler scheme reaches 0.35 vol points on those steps.
+- For this case (the parameters of Gatheral, a 3-year call) the QE-M scheme has no measurable bias on daily steps.
+  Even on steps of 63 sessions, QE and QE-M stay within 0.05 vol points. The Euler scheme reaches 0.35 vol points on
+  those steps.
 - So the simulation adds no error that matters next to the uncertainty of the vol itself (F20).
 - The marked option keeps its value in expectation. Each gap is within 1.1 standard errors, and each standard
   error is at most 0.05% of the price. This meets the accuracy target of v0.3.1.
@@ -523,7 +563,9 @@ What it means:
   slide rule, and a model with a random variance removes it.
 
 Limits: here the model is right by construction, so the test says nothing yet about the real market. The three
-checkpoints use the same paths, so their errors are correlated.
+checkpoints use the same paths, so their errors are correlated. Added 2026-12-25: the first bullet does not cover a
+one-month forecast with the parameters of M5 or M6. There, one step per session can give a small bias (docs/MODELS.md,
+section 1.14). An earlier version did not state this limit.
 
 **F23. Under the fixed holdout the one-factor Heston model misses the accuracy target, but it describes the weekly
 moves of the 3-year strike vol best.** The script `scripts/vol_holdout_study.py` measured this on 2026-10-23. The
@@ -572,11 +614,13 @@ The mystery test compares weekly changes of the traded vol with the change that 
 | Change of VIX1Y | 0.72 | 0.11 (0.05) |
 
 The belief probe regresses ln(iv / VIX1Y) on ln(VIX1Y): the slope is -0.67 (SE 0.10) on 124 days, and -0.61 (SE 0.10)
-at weekly spacing.
+at weekly spacing. These errors treat the days as independent. With an error that allows for serial correlation, the SE
+of -0.67 is 0.16 (added 2026-12-25).
 
 What it means:
-- The 3-year vol at the strike of XX moves about 0.1 points for each point of VIX1Y. In relative terms it moves
-  about a third as much as VIX1Y. A fixed multiple of VIX1Y, such as the 0.77 rule, overstates its moves.
+- The 3-year vol at the strike of XX moves about 0.11 points for each point of VIX1Y in the test window. Over the full
+  history it moves 0.17 (an earlier version gave only the test window). In relative terms it moves about a third as
+  much as VIX1Y. A fixed multiple of VIX1Y, such as the 0.77 rule, overstates its moves.
 - The fitted dynamics explain the weekly moves best. This agrees with frozen prediction H20: at 3 years the fixed
   strike vol moves little when the index moves.
 - The level is the problem. One-factor Heston cannot fit the VIX family, and its long-run level has no upper bound.
@@ -586,10 +630,25 @@ Limits: 54 test days of thin trading; the last trade is not at the close; 25 of 
 one week (on one-week pairs the dynamics give 0.25 and a slope of 0.79); the VIX family drops strikes at two zero
 bids; F12 saw these trades before the protocol.
 
-**F24. The two-factor Heston model passes the accuracy target under the fixed holdout. Its slow factor does not
-revert, and its smile needs about twice the vol of variance that the indices show.** The script
+Data versions (added 2026-12-25): F23 and F24 use the Cboe files that the project saved from 2026-10-17 to 2026-10-22,
+with a common end of 2026-10-16. The first run manifests named no input files. A new run on the same files gives the
+same output, and its manifest names each file.
+
+**F24. The two-factor Heston model passes the accuracy target under the fixed holdout. But its error grew during the
+test window: from 0 in the first quarter to -1.8 points in the last. Its slow factor does not revert.** The script
 `scripts/vol_twofactor_study.py` measured this on 2026-10-23. The protocol is in the script, and its commit came
 before any two-factor number from a test window.
+
+The text changed on 2026-12-25, after an independent audit. The numbers of the study and its verdict did not.
+
+What an earlier version said, and why it changed:
+- It called the error "a bias of -0.96 points". That is the mean of an error that grew (the table by quarter below).
+- It gave standard errors that were too small, because it treated the weeks as independent.
+- It said that "the two-factor dynamics move by the right amount". That came from the test window only.
+- It said that "both models make the 3-year vol move a little less with VIX1Y than the market does". With a correct
+  standard error the data do not show this.
+- It said that the smile needs "about twice the vol of variance that the indices show". That holds against the indices
+  of 2009 to 2019 only.
 
 One thing changed from F23: the variance model. It now has two independent square-root factors, with one eta and
 one rho for both, and the variances of each day at 0 or above. The data, the windows, the trades, the benchmarks
@@ -599,8 +658,11 @@ Stage 1 fits the VIX family from 2009-09-18 to 2019-12-31 (2,587 days). Three st
 - The fast factor has a speed of 5.10 a year (a half-life of 50 days) and a long-run vol of 16.2%. The bootstrap
   band (5-95%) of that vol is 15.4% to 16.8%.
 - The slow factor's speed goes to its floor in all 200 bootstrap refits, so the slow factor does not revert. Its
-  drift is 0.0173 a year in variance units (0.0144 to 0.0228). A slow speed of 0.1 costs 14% more fit.
+  drift is 0.0173 a year in variance units (0.0144 to 0.0228). A slow speed of 0.1 costs 14% more fit. 175 of the 200
+  refits converged, and the bands over those 175 are almost the same.
 - The RMSE in the fit window is 0.64 vol points for VIX and 0.74 for VIX1Y. One factor gave 1.52 and 1.41.
+- The fast variance is 0 on 24% of the fit days. It is 0 on 179 of the 474 trade days and on 30 of the 54 test days.
+  On those days the fast factor carries no shock.
 
 Out of sample (2020-01-01 to 2026-10-16), VIX and VIX3M alone predict the longer indices (RMSE, vol points):
 
@@ -625,42 +687,112 @@ The accuracy target uses the 54 days of F23:
 | 0.77 x VIX1Y | 2.10 | +1.59 |
 | Slide rule (1.0 point per 10% fall) | 3.62 | -3.12 |
 
-The verdict is PASS. B2 is inside the 1.5-point target and below each benchmark. It is closer than F23's model on
-52 of 54 days. A check added after the run (not in the protocol) uses standard errors from 36 weekly blocks. Against
-F23's model, the mean difference of squared errors is -0.38 (SE 0.05): a clear gain. Against the constant it is
--0.25 (SE 0.57): the pass over the constant is within the noise of 54 days. A bias of -0.96 points remains. B2's RMSE stays at 1.25 when the fast level is held at
-either end of its bootstrap band.
+The verdict is PASS. B2 is inside the 1.5-point target and below each benchmark. It is closer than F23's model on 52
+of 54 days. B2's mean error is -0.96 points. B2's RMSE stays at 1.25 with the fast level at either end of its
+bootstrap band.
 
-The weekly mystery test (test window, 54 pairs): B2's change error is 0.27, the same as F23's model. Its slope is
-0.95 (SE 0.26), against 0.71 (SE 0.18) for F23's model: the two-factor dynamics move by the right amount. The
-belief-probe slope is -0.84 (SE 0.03) for B2 and -0.83 (SE 0.04) for F23's model; the traded slope is -0.67 (SE
-0.10). So both models make the 3-year vol move a little less with VIX1Y than the market does.
+The slide rule uses the first version of F12. With a slide of 0.3 or 0 its RMSE is 2.55 or 2.10, so the
+verdict does not depend on that correction.
 
-The vol of variance. The time series of the indices gives eta 1.07 for the fast factor, 0.32 for the slow factor
-and 0.73 for both (weekly; daily steps give 1.28, 0.30 and 0.86, which shows the index noise). The smile needs 1.31.
+The error is not steady. This table splits the test window by quarter (vol points; added 2026-12-25):
+
+| Quarter | Days | B2 mean error | B2 RMSE | RMSE of the constant 16.6% |
+|---|---|---|---|---|
+| 2025 Q3 | 11 | 0.00 | 0.10 | 2.23 |
+| 2025 Q4 | 7 | -0.11 | 0.22 | 1.69 |
+| 2026 Q1 | 6 | -0.56 | 0.59 | 1.45 |
+| 2026 Q2 | 11 | -1.29 | 1.41 | 0.71 |
+| 2026 Q3 | 19 | -1.76 | 1.77 | 0.50 |
+
+- On the first 27 test days B2's RMSE is 0.38, against 1.83 for the constant. On the last 27 days it is 1.72, against
+  0.53.
+- So the pass depends on the days of 2025. On the 18 test days of 2025 the RMSE is 0.16. On the 36 days of 2026 it is
+  1.52, against 0.80 for the constant.
+- The error grew while the index rose and the strike went from about 1.39 to 1.16 times the forward. The cause is open.
+- The registered verdict stays PASS, because the rule came before the numbers. The frozen text of FC2 says that M5 is
+  0.96 points too low. In the last quarter before the freeze it was 1.76.
+
+The noise. A check added after the run (not in the protocol) uses standard errors from 36 weekly blocks. Against F23's
+model, the mean difference of squared errors is -0.38 (SE 0.05). Against the constant it is -0.25 (SE 0.57). But the
+weeks are not independent, so these two errors are too small.
+
+With errors that allow for serial correlation (added 2026-12-25), the SE is 0.10 against F23's model. The SE against
+the constant is about 1.3 (1.0 to 1.7 by method).
+
+These two errors are still too small, because 54 days are a short sample. The daily gap to the constant has a
+correlation of 0.94 from one test day to the next.
+
+`scripts/serial_errors.py` makes series with this correlation and a known truth. On 54 such values an interval of 1.96 errors (lag 10) holds the truth 52% of the time, not 95%. The error
+is 0.38 of the true one. For a slope the share is 61%. On 36 weekly values with an error that treats them as independent
+it is 22%.
+
+So the pass over the constant is well within the noise. The gain over F23's model does not rest on its error.
+B2 is closer than that model on 52 of the 54 test days and on all 30 closes after the freeze.
+
+After the freeze (exploratory, about two months, one sell-off). On 30 closes from 2026-10-26 to 2026-12-21 the target
+is the mid quote of the listed call. B2's RMSE is 1.20 with a mean error of -1.18, and the RMSE of the constant is
+0.40. B2 is closer on 1 of the 30 days. This changes no verdict.
+
+The weekly mystery test (test window, 54 pairs): B2's change error is 0.27, the same as F23's model. Its slope is 0.95
+(SE 0.26), against 0.71 (SE 0.18) for F23's model. On the full history of 97 pairs, B2's slope is 1.29 (SE 0.18). A
+later check takes the price, the S&P 500 and the four indices at the time of the last trade. It gives 0.83 (SE 0.18)
+on the test window and 0.51 (SE 0.13) on 96 pairs of the full history. So the data do not settle whether the model's
+weekly moves have the right size.
+
+The belief-probe slope is -0.84 (SE 0.03) for B2 and -0.83 (SE 0.04) for F23's model; the traded slope is -0.67 (SE
+0.10). With errors that allow for serial correlation, the SE is 0.05 for B2 and 0.16 for the trades. The difference is
+-0.17 (SE 0.12). So the data do not show that the model moves less with VIX1Y than the market does.
+
+The vol of variance. The time series of the indices gives eta 1.07 for the fast factor, 0.32 for the slow factor and
+0.73 for both (weekly). Daily steps give 1.28, 0.30 and 0.86, which shows the index noise. The smile needs 1.31 (SE
+0.23).
+
 In a diffusion model the two must be equal, because a change of measure does not change the diffusion. With eta
 held at 0.73 (C2), the fit to the trades is worse (0.40 to 0.48), and the test error is lower (1.01). C2 is a
 diagnostic named in the protocol. It does not change the verdict, and one test window cannot show that it is better.
+
+The size of the gap depends on the period (added 2026-12-25; one eta for both factors, weekly, 5-95% in brackets):
+
+| Period of the indices | Eta for both | Fast factor |
+|---|---|---|
+| 2009 to 2019 | 0.73 (0.54 to 0.88) | 1.07 |
+| 2020 to 2026-10-16 | 1.27 (0.53 to 1.80) | 2.16 |
+| 2020-07-01 to 2026-10-16 | 0.60 (0.46 to 0.72) | 1.18 |
+
+The slow factor gives about 0.3 in each of these periods, far below 1.31. So one eta for both factors does not fit both
+sources.
 
 What it means:
 - The second factor removes most of the term-structure error. The fast factor carries the moves of the short
   tenors and loses half of a shock in 50 days. The slow factor carries the level.
 - The VIX family from 2009 to 2019 shows no reversion of the slow factor under the pricing measure. A long-run
   level beyond 1 year is therefore not in the data. The slow drift carries the long end, and the 3-year trades set it.
-- The margin over a constant that knows the level of the test window is small. The model is the first in this
-  project that predicts the 3-year strike vol from the VIX family and passes the target, but its bias remains.
-- The gap in eta says that the 3-year skew is steeper than the measured vol of variance can make in this model. A
-  jump in the variance, or a level-dependent vol of variance (Gatheral 2006, ch. 8), could close it. That is a
-  question for later work, not a fit to tune now.
+- The model is the first in this project that predicts the 3-year strike vol from the VIX family and passes the target.
+  But in the last quarter of the test window, and after the freeze, a constant 16.6% was closer.
+- The misfit is mostly in the slow factor, which moves much less in the indices than the smile needs. A separate eta
+  for each factor, a jump in the variance, or a level-dependent vol of variance (Gatheral 2006, ch. 8) could change
+  this. That is a question for later work, not a fit to tune now.
 
-Limits: 54 test days of thin trading. F23's model used the test window once before. The shared eta and rho, the
-form of the fit and the free slow drift came after F23; the protocol states each choice and the two fit-window
-drafts that came before it. The floor of the slow speed (1e-6 a year) is a model choice. The data limits of F23
-apply.
+Limits: 54 test days of thin trading. F23's model used the test window once before. The shared eta and rho, the form
+of the fit and the free slow drift came after F23. The protocol states each choice and the two fit-window drafts that
+came before it. The floor of the slow speed (1e-6 a year) is a model choice. The data limits of F23 apply.
 
-**F25. The dynamics model marks XX along its own paths with no drift, as the accuracy target requires. Under it, a
-buyer at the published NAV ends above that NAV more often than under constant vol, but reaches 5x or 10x less
-often.** The script `scripts/xx_dynamics_study.py` measured this on 2026-10-24.
+No option in the fit tests the far left tail of the model (F25). The repository does not hold the scripts of the
+checks added on 2026-12-25, because they read private data. It holds the estimator of their errors
+(`scripts/serial_errors.py`).
+
+**F25. The dynamics model marks XX along its own paths, and the study finds no drift in the marks. Under it, a buyer at
+the published NAV ends above that NAV more often than under constant vol, but reaches 5x or 10x less often.** The
+script `scripts/xx_dynamics_study.py` measured this on 2026-10-24. The text changed on 2026-12-25, after an independent
+audit. The numbers of the study did not.
+
+What an earlier version said, and why it changed:
+- It said that "the model meets the whole target of v0.3.1". M5 misses the registered target on precision (see the two
+  identities).
+- It gave P(beats SPY) and did not say that the number counts paths on which SPY loses about 99%.
+- It did not say that M6 fails to price the indices that set its state.
+- It said that a rise of the vol "decays within two to three quarters". Only the rise after a fall of 20% or more lasts
+  that long. It also gave the table of the vol crush with no standard error.
 
 The study uses the example of F17 (2026-10-13, the risk-neutral drift). The state of that day comes from its VIX
 family (VIX 15.27, VIX3M 17.96, VIX6M 19.92, VIX1Y 21.66). The vol of the model at XX's strike is 15.59% for M5 and
@@ -677,6 +809,22 @@ published. XX is marked each session at the price of the model itself.
 The rows of F17 use 1 million paths and give the numbers of F17 again. M5 and M6 use 200,000 paths, so their
 probabilities have a standard error of about 0.1 points.
 
+P(beats SPY) counts paths on which SPY loses about 99% and XX's cash wins. This is 0.6 points of the 26.9% for M5 and
+1.6 points of the 30.1% for M6. Without these paths the numbers are 26.4% and 28.6%.
+
+**M6 does not price the indices that set its state** (added 2026-12-25). Its slow drift is 0.0126 a year in the
+states, from the indices. It is 0.0738 a year in the prices and the paths, from the trades. For M5 the two are 0.0173
+and 0.0195. On 2026-10-13 the indices of each model are:
+
+| Source | VIX | VIX3M | VIX6M | VIX1Y |
+|---|---|---|---|---|
+| Observed | 15.27 | 17.96 | 19.92 | 21.66 |
+| M5 | 15.40 | 17.90 | 19.91 | 22.09 |
+| M6 | 16.12 | 19.95 | 23.41 | 27.93 |
+
+From 2009-09-18 to 2026-10-16 the one-year index of M6 is too high on every day, by 6.0 points on average. The mean
+gap of M5 is +0.3. So read the M6 rows here and in F26 as a sensitivity.
+
 The martingale gap of the bare option (the discounted mark divided by the price now, minus 1) at sessions 100, 400
 and 700 is -2.33%, -5.13% and -2.29% for the slide rule (SE 0.05% to 0.21%). For M5 it is +0.03%, -0.23% and -0.79%
 (SE 0.12% to 0.39%), and for M6 -0.03%, -0.16% and -0.43% (SE 0.11% to 0.37%). Each gap of the model is within 3 SE.
@@ -685,8 +833,10 @@ The two identities of the accuracy target, for the dynamics model:
 1. The Monte Carlo price of XX's option at expiry (100 million paths, daily steps) against COS: the bias is +0.005%
    for M5 (SE 0.021%) and -0.025% for M6 (SE 0.019%). Both pass: within 3 SE, and below 0.1%.
 2. The discounted mark at 12 checkpoints (sessions 67 to 804, 16 million paths): every gap is within 3 SE, for both
-   models. The SE stays at most 0.05% for M6. For M5 it reaches 0.050% at session 804, just above the limit. That is
-   a miss of precision by a hair, not a gap.
+   models. The SE stays at most 0.05% for M6. For M5 it reaches 0.050% at session 804, just above the limit.
+
+So M6 passes both identities. M5 passes the first and shows no gap in the second, but it misses the precision limit at
+one checkpoint. M5 misses the registered target on precision, not on a gap.
 
 The vol crush. The table gives the median change of the model's vol at XX's strike from day 0, in vol points, on
 paths that are at least 10%, 15% or 20% down at session 63:
@@ -697,17 +847,24 @@ paths that are at least 10%, 15% or 20% down at session 63:
 | M6 | +2.49 / -1.56 / -1.99 | +4.44 / -0.62 / -1.31 | +6.92 / +1.04 / -0.25 |
 | Slide rule | +1.00, and no decay | +1.54, and no decay | +2.12, and no decay |
 
+Each median has a standard error (added 2026-12-25). It is 0.04 to 0.10 points for falls of 10% or more, 0.07 to 0.2
+for 15% and 0.05 to 0.3 for 20%. With 1.2 million paths the last column is +9.2 / +3.6 / 0.0 (M5) and +6.6 / +1.0 /
+-0.3 (M6).
+
 What it means:
-- The dynamics model passes both identities of the accuracy target (M5 with one SE a hair above its limit). With
-  F24, the model meets the whole target of v0.3.1.
+- The marks of the model do not drift, so the drift of F17 comes from the slide rule. F24 and M5's miss of precision
+  above say how far the model meets the accuracy target.
 - At the published NAV, the buyer ends above it on 28% (M5) to 33% (M6) of the paths, against 23% under constant vol.
   The model also reaches 5x and 10x much less often. Both come from the skew: a negative skew puts more probability
   just above the strike and less far above it (the price of a digital option is the Black-76 digital minus vega
   times the slope of the skew).
-- In a fall the model raises the vol at XX's strike, and the rise decays within two to three quarters (the fast
-  factor loses half of a shock in 50 days). After a fall of 20% in a quarter the rise is 9.5 points (M5), 3.8 a
-  quarter later, and 0 after nine months. The slide rule keeps its 1 to 2 points to expiry. F26 found a 63-session
-  slide near 0 on real paths: in the many small moves the skew wins, and in the few large falls the variance wins.
+- In a large fall the model raises the vol at XX's strike. Then the rise decays: the fast factor loses half of a shock
+  in 50 days. The slide rule keeps its 1 to 2 points to expiry.
+- After a fall of 10% or more, the median rise is gone one quarter later. After a fall of 20% or more, the rise for M5
+  is about 9 points. It is about 4 one quarter later, and about 0 after nine months. For M6 about 1 point remains one
+  quarter later.
+- F26 finds a 63-session slide near 0 for M5 on real paths. In the many small moves the skew wins, and in the few
+  large falls the variance wins.
 - The drawdowns are smaller and shorter under the model (mean 89% against 94%), measured from the model's own NAV
   at the start.
 
@@ -715,9 +872,27 @@ Limits: the risk-neutral drift only, and one start state. The parameters of M5 a
 F24. The table grid left 0.22% (M5) and 0.72% (M6) of all marks outside, and COS priced those exactly. Black-76 at
 the instantaneous vol marks the last 4 sessions. 200,000 paths for the two rows of the model.
 
+The left tail is a limit too (added 2026-12-25). By expiry the model gives a fall of SPY of 50% or more a probability
+of 6.3% (M5) and 9.5% (M6). For a fall of 90% or more it gives 1.4% and 3.2%. A constant vol of 16.6% gives 0.5% for
+the first and 0 for the second. These are risk-neutral odds, not forecasts.
+
+No option in the fits tests this tail. The strikes run from 1.19 to 2.15 times the forward for M5, and from 0.90 to
+2.15 for M6.
+
 **F26. On real paths from 2009 to 2026, the dynamics model puts the 3-year vol at XX's strike near 0.77 x VIX1Y on
-average. But it almost does not raise that vol in a fall, and it gives XX more upside in rallies.** The script
+average. Over 63 sessions M5 hardly raises that vol in a fall (0.1 points per 10% fall), except in the large fall of
+spring 2020. From day to day it raises it by 1.4 points per 10% fall. M6 lowers it.** The script
 `scripts/marking_d_study.py` measured this on 2026-10-23.
+
+The text changed on 2026-12-25, after an independent audit. The numbers of the study did not.
+
+What an earlier version said, and why it changed:
+- It said that the model "reacts too little" to a fall. It compared a 63-session slide of the model with a
+  trade-to-trade slide of the listed call, and that slide was too high (F12). On equal terms this is not true for M5.
+  It is true for M6.
+- It said that the model "gives XX more upside in rallies". Most of that comes from a lower NAV at the start.
+- It said that the model and 0.77 x VIX1Y "agree on the level of the 3-year strike vol on most days". That holds only
+  for a new 3-year strike and a tolerance of 20%.
 
 The lives are those of F18: a synthetic XX starts at every 21st session, with 815 sessions of real S&P 500 closes
 ahead. This study uses the 166 lives from 2009-09-18 on, because each session needs all four indices. That is about
@@ -732,29 +907,230 @@ FC2 models M5 and M6 at the state of each day, which comes from the four indices
 | D5 dynamics model M5 | 89.8% / 98.4% | 454 / 668 | 3.58 / 6.70 | 80.7% |
 | D6 dynamics model M6 | 93.5% / 98.8% | 458 / 668 | 3.34 / 6.30 | 79.5% |
 
-Over every life-session, the vol of the model at the strike divided by 0.77 x VIX1Y has a median of 1.01 for D5
-(5-95%: 0.70 to 1.61) and 1.06 for D6 (0.64 to 1.78). The measured slide of each marking (vol points per 10% fall
-of the S&P 500, daily changes and 63-session changes) is:
+**The level.** Over every life-session, take the vol of the model at the strike divided by 0.77 x VIX1Y. This ratio
+has a median of 1.01 for D5 (5-95%: 0.70 to 1.61) and 1.06 for D6 (0.64 to 1.78). These medians mix all remaining
+maturities. For D5 the median is 0.96 with more than 2.2 years left and 1.19 with less than one year.
+
+For a new 3-year strike the model's vol is 0.93 times (M5) and 0.99 times (M6) 0.77 x VIX1Y at the median. It is within
+10% on 46% (M5) and 42% (M6) of the days, and within 20% on 80% and 75%. Over all life-sessions M5 is within 10% on 29%.
+
+**The slide.** This table gives the vol points per 10% fall of the S&P 500 for each marking:
 
 | Marking | Daily | 63 sessions |
 |---|---|---|
 | C 0.77 x VIX1Y | 3.71 | 3.23 |
 | D5 | 1.41 | 0.09 |
 | D6 | -0.43 | -1.67 |
-| The listed December 2029 10,000 call (F12, trades 2024 to 2026) | about 1.1 | |
+
+The daily 1.41 for D5 mixes all maturities down to one day. In the first 252 sessions of each life it is 0.7.
+
+**The listed call on equal terms** (added 2026-12-25). This table has the listed December 2029 10,000 call and the two
+models on the same days. Each price has the index at the time of the trade (F12). It gives points per 10% fall, with
+errors that allow for serial correlation:
+
+| Pairs of trades, 2024 to 2026 | Listed call (SE) | M5 (SE) | M6 (SE) |
+|---|---|---|---|
+| Consecutive trades | +0.3 (0.2) | +0.6 (0.2) | 0.0 (0.2) |
+| Weekly | -0.05 (0.2) | +0.5 (0.2) | -0.2 (0.2) |
+| About 63 sessions | +0.3 (0.1) | +0.15 (0.1) | -0.3 (0.1) |
+
+- M5 reacts more than the listed call between trades (by 0.3, SE 0.1) and at weekly spacing (by 0.5, SE 0.1). At 63
+  sessions the data do not establish a difference (0.13, SE 0.09).
+- M6 reacts less, by 0.3 (SE 0.1) between trades and by 0.6 (SE 0.1) at 63 sessions.
+- The errors at 63 sessions are about half of the true ones, because the pairs overlap (F12 gives the check).
+- 0.77 x VIX1Y moves by 3.6 points between trades and by 2.6 at 63 sessions. So it moves about ten times as much as
+  the listed call.
+
+**The size of the fall** (added 2026-12-25). The table gives the median change of the strike vol over 63 sessions, in
+vol points:
+
+| Change of the S&P 500 over 63 sessions | M5 | M6 | 0.77 x VIX1Y |
+|---|---|---|---|
+| A fall of 0 to 10% | -0.4 | -1.1 | +1.4 |
+| A fall of 10% or more | +1.3 | -1.7 | +5.9 |
+| A fall of 20% or more (one episode, spring 2020) | +9.5 | +4.3 | +13.9 |
+
+**After the freeze** (exploratory, about two months, one sell-off). On 30 closes from 2026-10-26 to 2026-12-21 the
+slide per 10% fall is -0.2 (SE 0.35) for the mid quote of the listed call. It is +0.8 (SE 0.14) for M5 and -0.3 (SE
+0.13) for M6.
+
+From 2026-10-27 to 2026-12-15 the S&P 500 fell 10.7%. The listed vol fell 0.8 points, M5 fell 0.6 and M6 fell 1.7.
+Some of these closes also feed frozen hypotheses. Those verdicts come from their own fixed rules, and this note changes
+none of them.
 
 What it means:
-- The dynamics model and 0.77 x VIX1Y agree on the level of the 3-year strike vol on most days. They do not agree
-  on how it moves.
-- In the model, a fall moves the fixed strike farther out of the money, down a steep skew. This cancels most of the
-  rise of the variance. So M5 almost does not raise the strike vol in a fall, and M6 (steeper skew, eta 2.48)
-  lowers it. The listed 3-year call rose by about 1.1 points per 10% fall (F12). So the model reacts too little, and
-  0.77 x VIX1Y reacts about three times too much.
-- In rallies the strike moves toward the money, up the skew, so the strike vol of the model rises. The median
-  highest NAV is 3.58 times the start under D5, against 2.88 under C.
-- In falls, C gives a cushion (the spike of VIX1Y lifts the mark; F18). The dynamics model does not, so its
-  drawdowns are as deep as those of A and B.
+- In the model, a fall moves the fixed strike further out of the money, down a steep skew. Over 63 sessions this cancels
+  most of the rise of the variance, except in a fall as large as that of spring 2020. M6 has a steeper skew (eta 2.48).
+- The first table does not show more upside for the model. The median highest NAV is 3.58 times the start under D5,
+  against 2.88 under C. But the NAV of D5 on the start day is 12% below that of C at the median.
+- In units of C's start NAV the median peak is 3.02 (D5) and 3.11 (D6), against 2.88 (C). Life by life, the median
+  ratio to the peak of C is 1.01 (D5) and 1.03 (D6). In the same units, 77% (D5) and 78% (D6) of the lives touch 2x,
+  against 75%.
+- In falls, C gives a cushion (the spike of VIX1Y lifts the mark; F18). The model's median drawdowns are not smaller
+  than those of constant vol.
+- Read the D6 rows as a sensitivity: M6 does not price the indices that set its state (F25).
 
-Limits: 166 overlapping lives in about 5.3 separate spans, in one long rise of the market with three sell-offs (2011,
-2020, 2022). The rate and the dividend yield stay constant. The term structures of M5 and M6 saw part of this history
-(M5 the indices to 2019, M6 to 2026), so D is not out of sample. F12's slide comes from 2024-2026 trades only.
+Limits: 166 overlapping lives in about 5.3 separate spans, in one long rise of the market. That rise has five falls of
+about 19% or more (closing levels): 2011 (-19.4%), 2018 (-19.8%), 2020 (-33.9%), 2022 (-25.4%) and 2025 (-18.9%).
+
+The rate and the dividend yield stay constant. The term structures saw part of this history (M5 the indices to 2019,
+M6 to 2026). So D is not out of sample. The listed call has trades from 2024 on only. The repository does not hold the
+scripts of the parts added on 2026-12-25, because they read private data.
+
+**F27. In one sell-off, the mark of XX stayed near the listed 3-year call. The listed quotes were too wide to show
+whether the mark moves less or more than the market on large days.** The script `scripts/xx_vs_listed_study.py`
+measured this on 2026-12-24 (UTC).
+
+This study is exploratory. It has one sell-off and 40 closes. These closes also feed frozen hypotheses, and the study
+changes no band, convention or verdict. The dates of the top (2026-10-30), the low (2026-12-15) and the end
+(2026-12-21) were known from the start.
+
+The script holds a protocol from before the first run. It also holds a section from after an independent review of that
+run. This text marks each result of that section "after the look". The choice of those checks came with the
+results known, so the checks can weaken a claim but not make one.
+
+The twin is the listed S&P 500 call with strike 10,000 and expiry 2029-12-21. The study moves its mid vol to the
+strike of XX's option. The gap is the vol of XX's mark minus this listed vol.
+
+A large day moves the S&P 500 by 1% or more. Each daily average has the sign of the index move. So a value below 0
+means that the mark moved less than the listed call. The ranges are 90% t intervals. In made-up samples they held the
+truth about 87% to 93% of the time.
+
+| Average over large days | On the day | On the next day | Both days | Large days |
+|---|---|---|---|---|
+| Change of the gap (vol points) | -0.19 ± 0.13 | +0.08 ± 0.14 | -0.17 ± 0.15 | 15 / 16 / 14 |
+| The same change (% of NAV) | -2.4 ± 1.6 | +1.0 ± 1.8 | -2.0 ± 2.2 | 15 / 16 / 14 |
+| After the look: only half-spreads up to 1.0 point | -0.08 ± 0.11 | +0.02 ± 0.10 | -0.06 ± 0.15 | 11 / 13 / 9 |
+| After the look: gap to the Dec-2028 10,000 call | +0.01 ± 0.09 | +0.10 ± 0.09 | +0.13 ± 0.10 | 14 / 15 / 13 |
+| Change of the premium (% of NAV) | +0.15 ± 1.05 | +0.18 ± 0.99 | +0.33 ± 1.27 | 21 / 21 / 21 |
+
+The five questions:
+1. **Does the mark track the listed call?** Nearly. The median gap is -0.1 vol points, and the median half-spread of
+   the listed quote is 0.4 points. The gap stayed within that half-spread of its median on 36 of 40 closes. That is
+   exactly the 90% limit of the protocol, and 2 of 11 sensitivities fall below it (89%). The quotes are too noisy to
+   show a drift: the test finds a random walk of 0.1 points a day in only 23% of samples.
+2. **Is the mark slower or flatter?** This sample cannot show it. The rule of the protocol gives the word "flatter" in
+   vol points. The same rule gives no word in % of NAV, and in 5 of 11 sensitivities the intervals give no word. The
+   next section shows that the word comes from days with wide quotes. The sample also cannot show whether the
+   mark catches up on the next day.
+3. **Does the premium jump and come back?** The sample shows no such pattern. The mean discount to NAV was 1.7% at the
+   close of large falls, 1.2% at the close of large rises and 0.7% on other days. Part of it is a difference in time
+   (see below).
+4. **Does the model predict NAV on large days?** Only to 3% or 4% of NAV. With the mid of the Dec-2029 call the error
+   does not fall, but that mid is noisy. In 2 of 11 sensitivities it does fall. After the look, the vol change of
+   the Dec-2028 call cut the error from 4.2% to 2.5% of NAV on 14 large days.
+5. **What did each holder get?** At the listed mid, XX kept more in the fall, and the listed call gained more in the
+   rebound. See the tables of holders and of the bridge.
+
+**The width of the quotes (after the look).** The half-spread of the Dec-2029 call has a median of 0.42 points, a 90th
+percentile of 0.95 and a maximum of 3.08. One quoted spread was 60% of its mid. On the 8 large-day changes with
+the tighter quotes, the change of the gap was -0.06 ± 0.11. On the 7 with the wider quotes it was -0.33 ± 0.26. Large
+moves and wide quotes come together, so this split alone cannot exclude a true effect.
+
+**The second benchmark (after the look).** The Dec-2028 10,000 call has a median half-spread of 0.20 points. Against
+this call the mark shows no difference on the day. Over two days the mark moved more, not less. But that call has one
+year less to run, so its vol should move more than a 3-year vol. This lifts the values in that row, and it can hide a
+small effect in the other direction.
+
+The error of the NAV prediction on large days, as actual minus predicted return in % of NAV:
+
+| Prediction from the previous close | RMSE, 21 large days | Mean, 13 falls / 8 rises | RMSE, 15 large days with listed quotes |
+|---|---|---|---|
+| Elasticity times the SPY move | 3.2 | +1.6 / -0.7 | 3.6 |
+| ... plus gamma | 3.3 | +1.0 / -1.6 | 3.7 |
+| ... plus time, rates and the dividend | 3.7 | +2.2 / -2.0 | 4.1 |
+| Full repricing at the old vol | 3.7 | +2.1 / -2.0 | 4.1 |
+| Full repricing with a slide of 1.0 point per 10% fall | 2.9 | 0.0 / +1.1 | 3.3 |
+| Full repricing with the Dec-2029 vol change | (no quote on 6 days) | | 4.2 |
+
+After the look, the same comparison by quote width and by call (RMSE on large days):
+
+| Sample | Old vol | With the Dec-2029 change | With the Dec-2028 change |
+|---|---|---|---|
+| 8 changes with the tighter Dec-2029 quotes | 3.92 | 2.55 | |
+| 7 changes with the wider Dec-2029 quotes | 4.24 | 5.49 | |
+| 13 changes with both calls | 4.35 | 4.44 | 2.57 |
+
+Over the whole fall NAV lost 47.8%. The elasticity of the first day gives -54.1%, gamma brings it to -45.0%, and full
+repricing at the old vol gives -49.8%. With the Dec-2029 vol change it gives -53.9%.
+
+What $1 became, with no commission and no tax:
+
+| Holder | Fall, 10-30 to 12-15 | Rebound, 12-15 to 12-21 | Both | First to last listed close, 10-19 to 12-21 |
+|---|---|---|---|---|
+| XX at NAV | 0.52 | 1.43 | 0.74 | 0.63 |
+| XX at the market price | 0.51 | 1.46 | 0.75 | 0.63 |
+| XX after half the median spread each way | 0.50 | 1.43 | 0.73 | 0.62 |
+| Listed call at mid | 0.46 | 1.57 | 0.72 | 0.62 |
+| Listed call, bought at the ask and sold at the bid | 0.39 | 1.40 | 0.64 | 0.57 |
+| SPY with dividends | 0.91 | 1.07 | 0.97 | 0.96 |
+
+The bridge from the listed call to XX, in log points times 100 (the steps add up, apart from rounding):
+
+| Step | Fall | Rebound | Both | 10-19 to 12-21 |
+|---|---|---|---|---|
+| Listed call at mid | -78.4 | +45.1 | -33.2 | -47.8 |
+| Strike and expiry | +1.6 | -1.5 | +0.1 | +0.3 |
+| Mark of XX against the listed mid | +10.7 | -7.5 | +3.2 | +0.9 |
+| Cash and fee | +0.9 | -0.7 | +0.2 | +0.4 |
+| Market price against NAV | -1.6 | +2.3 | +0.7 | +0.7 |
+| Half the spread each way | -1.8 | -2.3 | -1.9 | -1.8 |
+| XX after spreads | -68.5 | +35.4 | -30.8 | -47.2 |
+
+XX at NAV minus the listed call at mid, in points of return, over all pairs of closes that far apart (the spans
+overlap):
+
+| Span | Lowest | Median | Highest | Spans |
+|---|---|---|---|---|
+| 5 sessions | -17.1 | +1.3 | +9.5 | 30 |
+| 10 sessions | -6.4 | +1.4 | +12.4 | 26 |
+| 20 sessions | -17.8 | +3.1 | +8.4 | 19 |
+| From 10-19 to each later close (after the look) | -5.0 | +1.4 | +7.7 | 35 |
+
+The lowest values for 5 and 20 sessions start from one close with a listed quote 43% of its mid wide.
+
+What it means:
+- From the first listed close to the last, XX and its twin at mid gave nearly the same result. The difference is 1.0
+  point of return. The end date was known, and other end dates give -5.0 to +7.7 points.
+- The path was different at the listed mid. In the fall the step "mark against the listed mid" helped XX, and in the
+  rebound it cost XX. The study cannot assign this step to one side: it holds each move of the mark and each move
+  or error of the listed mid.
+- After the look, the second benchmark does not show this step. In the fall the gap to the Dec-2029 call rose by 0.76
+  points, and the gap to the Dec-2028 call rose by 0.05.
+- The step is also inside the listed quotes. It is 10.7 log points in the fall. The listed bid/ask spread takes 15.2
+  over the same span (from the values before rounding).
+- F11 and the first version of F12 predicted that the mark moves more than the listed call on large days. This sample
+  does not confirm that prior, and it does not refute it. The correction of F12 (2026-12-25) also makes the prior
+  weaker.
+- The listed bid/ask spread took the listed holder from 0.46 to 0.39 in the fall. That spread is the quote just after
+  the close. The spread of XX is a 30-day median. They measure different things, and a real order can fill between the
+  quotes.
+- A model with the vol of the previous close misses NAV by about 3% to 4% on a large day. A slide of 1.0 point per 10%
+  fall has the lowest error in the first table. It overstates the damping in the rises. The study has no test of these
+  differences in error.
+
+**The clock (after the look).** The marks do not fit the 16:00 close. The SPY level inside the issuer's deep SPY calls
+fits SPY 15 minutes after the close. The daily changes differ by 0.03% RMS at that time and by 0.21% at the close (37
+changes).
+
+XX's own mark probably uses the same time, but the evidence is weaker. With SPY at 16:15, the error of full
+repricing falls from 3.0% to 2.6% of NAV (40 changes). The listed quotes are from 16:02 to 16:14, so most of them come
+before the mark, not after it. Three effects follow:
+- The vol of XX's mark shifts by 0.07 points RMS, and by 0.28 at most.
+- The premium compares a 16:00 price with a NAV from about 16:15. With NAV moved back to the close, the RMS premium
+  falls from 2.5% to 2.2%. The mean discount at the close of large falls goes from 1.9% to 1.5% (11 closes).
+- The clock alone does not explain the word "flatter". With both sides at their own time, the change of the gap on the
+  day stays at -0.19 ± 0.15 points. With only the mark at 16:15 it is -0.15 ± 0.17, and the rule gives no word.
+
+What this cannot tell you:
+- It cannot tell you about the next sell-off. The intervals cover the noise inside this one. For sell-offs, n = 1.
+- It cannot separate falls from rises well. There are 9 large falls and 6 large rises with a listed change, and 3 of
+  the 5 closes without a quote were large days.
+- It cannot see the method of the pricing vendor. "The mark" can be a model value, a quote or the adviser's fair value.
+- It cannot tell a true premium from an old trade. The closing price of a thin ETF can be stale.
+- It cannot say whether the market price follows NAV or the listed call more closely. The answer changes with the width
+  of the quotes.
+- It cannot show the size that a holder can trade at these quotes. The listed prices are quotes with a 15-minute delay,
+  not fills.
+- The study printed about 800 numbers. Five were named in advance as headlines: the median gap, the gap change on
+  large days, the premium change, the error table and the bridge. All others are secondary.

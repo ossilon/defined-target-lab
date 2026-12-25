@@ -1,0 +1,301 @@
+{
+ "finding": "F27",
+ "kind": "golden aggregates",
+ "manifests": [
+  "xx_vs_listed_study_2026-12-25_2772cd6cf7.json"
+ ],
+ "numbers": {
+  "14 days with a Dec-2028 change: errors": [
+   4.2,
+   2.48
+  ],
+  "Dec-2028 median half-spread": 0.2,
+  "Dec-2029 half-spread: median, 90th, largest": [
+   0.42,
+   0.95,
+   3.08
+  ],
+  "clock: RMS at the close, at 16:15, changes": [
+   0.214,
+   0.031,
+   37.0
+  ],
+  "clock: RMS premium, both times": [
+   2.46,
+   2.21
+  ],
+  "clock: both sides, D0": [
+   -0.19,
+   0.15
+  ],
+  "clock: discount in falls, both times": [
+   1.89,
+   1.47
+  ],
+  "clock: mark at 16:15, D0": [
+   -0.15,
+   0.17
+  ],
+  "clock: repricing error at 16:00, 16:15": [
+   3.02,
+   2.62
+  ],
+  "clock: vol RMS, largest": [
+   0.07,
+   0.28
+  ],
+  "coverage, lowest and highest": [
+   87.3,
+   93.1
+  ],
+  "discount: falls, rises, other": [
+   1.66,
+   1.23,
+   0.73
+  ],
+  "end result, XX less call": 1.0,
+  "gap over the fall: Dec-2029, Dec-2028": [
+   0.76,
+   0.05
+  ],
+  "largest quoted spread, percent of mid": 60.0,
+  "median gap": -0.1,
+  "median half-spread": 0.42,
+  "tighter half: gap, interval": [
+   -0.06,
+   0.11
+  ],
+  "wander rule finds 0.10, percent": 23.0,
+  "whole fall: actual, rungs 1, 2, 4, 6": [
+   -47.8,
+   -54.1,
+   -45.0,
+   -49.8,
+   -53.9
+  ],
+  "wider half: gap, interval": [
+   -0.33,
+   0.26
+  ]
+ },
+ "output_sha256": "2772cd6cf795ec2fd24cca445e1ddebba33c3c3d1927c5d6f2902d6799a46d7b",
+ "study": "xx_vs_listed_study",
+ "tables": {
+  "bridge": {
+   "cash and fee": [
+    0.9,
+    -0.7,
+    0.2,
+    0.4
+   ],
+   "half the spread each way": [
+    -1.8,
+    -2.3,
+    -1.9,
+    -1.8
+   ],
+   "listed call at mid": [
+    -78.4,
+    45.1,
+    -33.2,
+    -47.8
+   ],
+   "market price against NAV": [
+    -1.6,
+    2.3,
+    0.7,
+    0.7
+   ],
+   "strike and expiry": [
+    1.6,
+    -1.5,
+    0.1,
+    0.3
+   ],
+   "the mark against the listed mid": [
+    10.7,
+    -7.5,
+    3.2,
+    0.9
+   ],
+   "total: XX after half the spread each way": [
+    -68.5,
+    35.4,
+    -30.8,
+    -47.2
+   ]
+  },
+  "daily": {
+   "against the Dec-2028 call": [
+    0.01,
+    0.09,
+    0.1,
+    0.09,
+    0.13,
+    0.1,
+    14.0,
+    15.0,
+    13.0
+   ],
+   "closes with a half-spread up to 1.00 (37)": [
+    -0.08,
+    0.11,
+    0.02,
+    0.1,
+    -0.06,
+    0.15,
+    11.0,
+    13.0,
+    9.0
+   ],
+   "gap": [
+    -0.19,
+    0.13,
+    0.08,
+    0.14,
+    -0.17,
+    0.15,
+    15.0,
+    16.0,
+    14.0
+   ],
+   "gap as NAV": [
+    -2.43,
+    1.6,
+    1.02,
+    1.8,
+    -1.99,
+    2.2,
+    15.0,
+    16.0,
+    14.0
+   ],
+   "premium": [
+    0.15,
+    1.05,
+    0.18,
+    0.99,
+    0.33,
+    1.27,
+    21.0,
+    21.0,
+    21.0
+   ]
+  },
+  "error": {
+   "1. elasticity x SPY move": [
+    3.24,
+    1.58,
+    -0.68,
+    3.6
+   ],
+   "2. + gamma": [
+    3.29,
+    0.98,
+    -1.55,
+    3.68
+   ],
+   "3. + time, rates, ex-date dividend": [
+    3.73,
+    2.22,
+    -2.02,
+    4.06
+   ],
+   "4. full repricing, old vol": [
+    3.73,
+    2.09,
+    -2.0,
+    4.07
+   ],
+   "5. full repricing + the F12 slide": [
+    2.88,
+    -0.01,
+    1.08,
+    3.3
+   ],
+   "6. full repricing + the listed vol change": [
+    6.0,
+    4.19
+   ]
+  },
+  "error by width": {
+   "both calls": [
+    4.35,
+    4.44,
+    2.57
+   ],
+   "tighter": [
+    3.92,
+    2.55
+   ],
+   "wider": [
+    4.24,
+    5.49
+   ]
+  },
+  "holders": {
+   "SPY with dividends": [
+    0.911,
+    1.066,
+    0.971,
+    0.957
+   ],
+   "XX after half the spread each way": [
+    0.504,
+    1.425,
+    0.735,
+    0.624
+   ],
+   "XX at NAV": [
+    0.522,
+    1.425,
+    0.743,
+    0.63
+   ],
+   "XX at the market price": [
+    0.513,
+    1.458,
+    0.749,
+    0.635
+   ],
+   "listed call at mid": [
+    0.457,
+    1.57,
+    0.717,
+    0.62
+   ],
+   "listed call, buy at ask, sell at bid": [
+    0.392,
+    1.4,
+    0.637,
+    0.573
+   ]
+  },
+  "spans": {
+   "10 sessions": [
+    -6.4,
+    1.4,
+    12.4,
+    26.0
+   ],
+   "20 sessions": [
+    -17.8,
+    3.1,
+    8.4,
+    19.0
+   ],
+   "5 sessions": [
+    -17.1,
+    1.3,
+    9.5,
+    30.0
+   ],
+   "every end": [
+    -5.0,
+    1.4,
+    7.7,
+    35.0
+   ]
+  }
+ }
+}

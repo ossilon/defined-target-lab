@@ -137,7 +137,15 @@ def build_two(model, tau, k_min=-3.0, k_max=3.0, nk=481, s_max=(2.0, 2.0), ns=(8
     fits badly, and its square is smooth. First runs (2026-10-23, the step 5 fit, 300 random states): steps of
     0.025 in k gave 4.8e-5 per unit forward at one month, near the money, where the smile bends on a scale of
     sigma sqrt(tau); 0.0125 gave 8.7e-6 (one month), 2.0e-6 (half a year) and 6.4e-7 (2.2 years); finer vol steps
-    did not help."""
+    did not help.
+    Corrected 2026-12-25 (audit of v0.3.1): almost none of those random states is near the money with a low variance,
+    where sigma sqrt(tau) is about one k step and the cubic misses the bend. On a scan of those states (the FC2
+    models M5 and M6, vols of 0 to 20% in each factor) the largest error per unit forward is:
+        within 0.05 of the money: 3.2e-4 at 10 days (27% of that call), 2.9e-4 at 31 days (11%), 6.2e-5 at 60 days,
+        5.3e-5 at 91 days, 8.1e-6 at 183 days and 1.4e-6 at 1 year;
+        farther than 0.05 from the money: 6.7e-6 at every maturity from 7 days to 1 year.
+    A k step 4 times finer brings the first figures down to 4.2e-5 (10 days) and 6.0e-6 (31 days). The grid stays as it
+    is, because the frozen forecast models M5 and M6 read these tables. tests/test_vol_twofactor.py measures both."""
     if not (isinstance(tau, (int, float, np.floating)) and math.isfinite(tau) and tau > 0):
         raise ValueError(f"a table needs a positive remaining maturity tau (years), got {tau!r}")
     if not (k_min < k_max and nk >= 4 and min(ns) >= 4 and min(s_max) > 0):

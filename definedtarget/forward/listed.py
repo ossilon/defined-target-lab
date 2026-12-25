@@ -1,7 +1,7 @@
 """Daily snapshot of the listed S&P 500 Dec-2029 calls (hypotheses H9, H13, H17, H19).
 
 How the capture works
-- A Claude scheduled task asks the TradingView connection for the delayed bid and ask of each call in STRIKES
+- A scheduled task asks the TradingView connection for the delayed bid and ask of each call in STRIKES
   (plus SP:SPX and AMEX:SPY) and saves the reply, unchanged, as a JSON file.
 - `store()` checks that reply and files it:
   1. The close it belongs to: the latest NYSE session already closed (16:15 New York time) at the moment of reading.
@@ -9,11 +9,13 @@ How the capture works
      (after the regular session, before Cboe's overnight session). Reads outside the window are kept and flagged,
      never counted; they serve comparisons such as the overnight test.
   3. The raw reply goes to data/raw/tradingview_chain/<close date>/<read time>.json, and one row per call goes to
-     data/tables/listed_chain.csv. Nothing is ever overwritten.
+     data/tables/listed_chain.csv. Nothing is ever overwritten. A table row that is missing (the table was open in
+     another program during an earlier run) is added from the raw reply on the next run.
 - TradingView's data is display-only: everything stays in the git-ignored data/ folder; only derived aggregates are
   published.
 """
 import csv
+import io
 import json
 from datetime import time, timezone
 from zoneinfo import ZoneInfo
@@ -93,15 +95,19 @@ def parse(reply_text):
 
     Refuses a reply that is not a successful TradingView batch reply. A call without a usable two-sided quote (bid or
     ask missing, bid or ask of zero or below, or bid above ask) counts as missing for that strike: after the 16:15
-    close many long-dated quotes turn one-sided (ask 0), so one bad strike must not throw away the others.
+    close many long-dated quotes turn one-sided (ask 0), so one bad strike must not throw away the others. An empty
+    row and a reference price without a close count as missing too.
     """
     reply = json.loads(reply_text)
-    if not reply.get("success") or not isinstance(reply.get("data"), dict):
+    if not isinstance(reply, dict) or not reply.get("success") or not isinstance(reply.get("data"), dict):
         raise ValueError("not a successful TradingView batch reply")
     quotes = {}
     for sym, row in reply["data"].items():
+        if row is None:
+            continue
         if sym in REFERENCE:
-            quotes[sym] = (float(row["close"]), None)
+            if row.get("close") is not None:
+                quotes[sym] = (float(row["close"]), None)
             continue
         bid, ask = row.get("bid"), row.get("ask")
         if bid is None or ask is None:
@@ -114,35 +120,61 @@ def parse(reply_text):
     return quotes, missing
 
 
-def store(reply_text, read_utc, root=None):
-    """Check and file one reply. Returns a summary dict; a repeated reply for the same read time changes nothing."""
-    quotes, missing = parse(reply_text)
+def raw_reply(folder, reply_text, read_utc, root):
+    """(close date, inside P2's window?, read-time stamp, raw path, the reply that counts, is it new?). The reply on
+    file counts: a repeat for the same read time never changes it."""
     close, in_window = close_for(read_utc)
-    root = fetch.data_dir(root)
-    raw_dir = root / "raw" / "tradingview_chain" / close.isoformat()
-    raw_dir.mkdir(parents=True, exist_ok=True)
     stamp = read_utc.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    raw_path = raw_dir / f"{stamp}.json"
-    summary = {"close": close, "in_window": in_window, "quoted": sum(1 for s in quotes if s not in REFERENCE),
-               "missing": missing, "raw": raw_path, "new": not raw_path.exists()}
-    if not summary["new"]:
-        return summary
-    raw_path.write_text(reply_text, encoding="utf-8")
-    table = root / "tables" / "listed_chain.csv"
+    path = root / "raw" / folder / close.isoformat() / f"{stamp}.json"
+    new = not path.exists()
+    return close, in_window, stamp, path, reply_text if new else path.read_text(encoding="utf-8"), new
+
+
+def add_rows(table, columns, rows):
+    """Append to a table those rows of one reply that it does not hold yet; returns how many. The table itself decides
+    what is filed. The raw file does not: after a run that saved the raw reply and then could not write the table, it
+    would hide the close for good (audit of v0.3.1, S5-5). A last line that a crash or a full disk cut off is replaced
+    by its whole row; if it belongs to another reply, the table is refused and nothing is lost."""
+    if not rows:
+        return 0
     table.parent.mkdir(parents=True, exist_ok=True)
-    first = not table.exists()
+    body = table.read_bytes() if table.exists() else b""
+    whole = body[:body.rfind(b"\n") + 1]
+    at, sym = columns.index("read_utc"), columns.index("symbol")
+    head, *lines = whole.decode("utf-8").splitlines() or [""]
+    held = {r["symbol"] for r in csv.DictReader([head] + [x for x in lines if rows[0][at] in x])
+            if r["read_utc"] == rows[0][at]}
+    rows = [r for r in rows if r[sym] not in held]
+    if rows:
+        text = io.StringIO(newline="")
+        csv.writer(text).writerows(([] if whole else [columns]) + rows)
+        new, cut = text.getvalue().encode("utf-8"), body[len(whole):]
+        if not any(x.startswith(cut) for x in new.splitlines()):
+            raise ValueError(f"{table.name} ends in a line that was cut off and belongs to another reply: delete that "
+                             "line, then import again")
+        with open(table, "r+b" if table.exists() else "xb") as fh:
+            fh.seek(len(whole))
+            fh.write(new)                                # longer than the cut line, so nothing of it remains
+    return len(rows)
+
+
+def store(reply_text, read_utc, root=None):
+    """Check and file one reply. Returns a summary dict; a repeated reply for the same read time changes nothing,
+    except that table rows an earlier run could not write are added. "new": this call filed something."""
+    root = fetch.data_dir(root)
+    close, in_window, stamp, raw_path, reply_text, new = raw_reply("tradingview_chain", reply_text, read_utc, root)
+    quotes, missing = parse(reply_text)
+    if new:
+        raw_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(raw_path, "x", encoding="utf-8") as fh:        # exclusive: never overwrite a raw reply
+            fh.write(reply_text)
     spx = quotes.get("SP:SPX", (None,))[0]
     spy = quotes.get("AMEX:SPY", (None,))[0]
-    with open(table, "a", newline="", encoding="utf-8") as fh:
-        w = csv.writer(fh)
-        if first:
-            w.writerow(COLUMNS)
-        for k in STRIKES:
-            sym = option_symbol(k)
-            if sym in quotes:
-                bid, ask = quotes[sym]
-                w.writerow([close.isoformat(), stamp, in_window, sym, k, bid, ask, spx, spy])
-    return summary
+    rows = [[close.isoformat(), stamp, in_window, option_symbol(k), k, *quotes[option_symbol(k)], spx, spy]
+            for k in STRIKES if option_symbol(k) in quotes]
+    added = add_rows(root / "tables" / "listed_chain.csv", COLUMNS, rows)
+    return {"close": close, "in_window": in_window, "quoted": sum(1 for s in quotes if s not in REFERENCE),
+            "missing": missing, "raw": raw_path, "new": new or added > 0}
 
 
 def load(root=None):

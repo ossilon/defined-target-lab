@@ -5,6 +5,7 @@ Synthetic replies only (no TradingView data). Times are written in UTC; the comm
 import json
 import tempfile
 from datetime import date, datetime, timezone
+from pathlib import Path
 
 from _harness import check, raises
 
@@ -49,12 +50,18 @@ check("strikes TradingView did not return are listed as missing", listed.option_
       and listed.option_symbol(10000) not in missing)
 raises("a failed reply is refused", lambda: listed.parse(reply({}, success=False)), "not a successful")
 for why, quote in (("a crossed quote (bid above ask)", (600.0, 590.0)), ("a negative bid", (-1.0, 590.0)),
-                   ("a one-sided quote (ask 0, as seen after the close)", (183.9, 0.0))):
+                   ("a one-sided quote (ask 0, as seen after the close)", (183.9, 0.0)),
+                   ("a one-sided quote (bid 0)", (0.0, 590.0))):
     q_bad, miss_bad = listed.parse(reply({10000: quote, 9600: (670.0, 740.0)}))
     check(f"{why} counts as missing, and the other strikes are kept",
           listed.option_symbol(10000) in miss_bad and listed.option_symbol(9600) in q_bad)
 no_quote = reply({}, extra={listed.option_symbol(10000): {"bid": None, "ask": None}})
 check("a call with no bid or ask today counts as missing", listed.option_symbol(10000) in listed.parse(no_quote)[1])
+holes = listed.parse(reply({9600: (670.0, 740.0)}, extra={"SP:SPX": {"close": None}, "AMEX:SPY": None,
+                                                          listed.option_symbol(10000): None}))
+check("an empty row and a reference price without a close count as missing; the quotes are kept (audit of v0.3.1, S5-4)",
+      holes[0] == {listed.option_symbol(9600): (670.0, 740.0)}
+      and {"SP:SPX", "AMEX:SPY", listed.option_symbol(10000)} <= set(holes[1]), holes)
 check("the symbol list is the calls plus SP:SPX and AMEX:SPY",
       listed.symbols()[-2:] == ["SP:SPX", "AMEX:SPY"] and len(listed.symbols()) == len(listed.STRIKES) + 2)
 
@@ -64,6 +71,9 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a stored reading names its close and window", s1["close"] == date(2026, 10, 16) and s1["in_window"])
     check("the raw reply is kept unchanged", s1["raw"].read_text(encoding="utf-8") == good)
     check("one table row per quoted call", len(listed.load(tmp)) == 2)
+    check("each row files the bid under 'bid' and the ask under 'ask', with both reference closes",
+          {(r["strike"], r["bid"], r["ask"], r["spx"], r["spy"]) for r in listed.load(tmp)}
+          == {("9600", "670.0", "740.0", "7800.0", "777.0"), ("10000", "530.0", "590.0", "7800.0", "777.0")}, listed.load(tmp))
     again = listed.store(good, utc(2026, 10, 16, 22, 0), root=tmp)
     check("storing the same reading twice changes nothing", not again["new"] and len(listed.load(tmp)) == 2)
     moved = reply({10000: (531.0, 590.0), 9600: (670.0, 740.0)})
@@ -73,6 +83,21 @@ with tempfile.TemporaryDirectory() as tmp:
           (n, same, diffs))
     check("rows read outside the window are flagged, never mixed in",
           sorted(r["in_window"] for r in listed.load(tmp)) == ["False", "False", "True", "True"])
+
+# 4. Audit of v0.3.1, S5-5: a table that could not be written is completed on the next run, once.
+with tempfile.TemporaryDirectory() as tmp:
+    table = Path(tmp) / "tables" / "listed_chain.csv"
+    table.mkdir(parents=True)                                    # a folder in its place: opening the table fails
+    failed = False
+    try:
+        listed.store(good, utc(2026, 10, 16, 22, 0), root=tmp)
+    except OSError:
+        failed = True
+    table.rmdir()
+    healed = listed.store(good, utc(2026, 10, 16, 22, 0), root=tmp)
+    check("a locked table fails loudly, and the next run files the rows from the raw reply",
+          failed and healed["new"] and len(listed.load(tmp)) == 2, (failed, healed))
+    check("... once", not listed.store(good, utc(2026, 10, 16, 22, 0), root=tmp)["new"] and len(listed.load(tmp)) == 2)
 
 # 5. Draft protocol P3 (not frozen): the feed's delay and each quote's market time.
 def reply_mode(mode):

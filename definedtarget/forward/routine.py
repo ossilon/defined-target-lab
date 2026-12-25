@@ -7,12 +7,19 @@
 4. Return STOP messages for anything that needs a human: a latest-day file failed, an identity broke, the
    holdings schema changed, contracts per share moved without a flow, the option line changed (a roll), a fund
    document changed (supplement, new target period), or the engine refused a stale or missing input.
+5. Two guards run beside this: `closurewatch` reads the trust's new SEC filings for news about XX or a liquidation,
+   and `quotewatch` checks that the listed-option captures still arrive and hold the quotes we need. A guard that
+   crashes gives a STOP (it is blind until someone repairs it) and never keeps the daily log from being written.
+   Without a priced close, the notes still come back.
+
+The order of the STOPs matters, because a notification shows only the first words: SEC news that may be about XX, then
+the fund and its data, then the rest of the closure watch, the option quotes and a crashed guard.
 """
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import curves, marks, report, spec
-from . import external, fetch, parse, reconcile, roundhill
+from . import closurewatch, external, fetch, parse, quotewatch, reconcile, roundhill
 
 REPO = Path(__file__).resolve().parents[2]
 EXPECTED_OPTION = (995.01, "2030-01-10")
@@ -41,6 +48,19 @@ def run(root=None, report_dir=None, now=None, capture=True):
                 stops.append(f"fund document changed: {r['name']} (the capture saved the new version; read it)")
         if r["result"] == "saved" and r["name"].startswith("holdings_") and "__" in r.get("path", ""):
             notes.append(f"the issuer revised {r['name']}; the capture kept both versions")
+    at_end = []                                            # guard STOPs that come after those about the fund itself
+    try:
+        more_notes, more_stops, sec_records = closurewatch.check(root, now, capture=capture)
+        notes, records = notes + more_notes, records + sec_records
+        stops = [s for s in more_stops if s.startswith(closurewatch.URGENT)] + stops
+        at_end += [s for s in more_stops if not s.startswith(closurewatch.URGENT)]
+    except Exception as err:  # noqa: BLE001 - a guard never takes the daily log down
+        at_end.append(f"closure watch failed ({type(err).__name__}: {err}); check by hand: {closurewatch.BY_HAND}")
+    try:
+        more_notes, more_stops = quotewatch.check(root, now, last_run=closurewatch.previous_run(root, now))
+        notes, at_end = notes + more_notes, at_end + more_stops
+    except Exception as err:  # noqa: BLE001
+        at_end.append(f"option-quote guard failed ({type(err).__name__}: {err})")
 
     try:
         xx = parse.load_holdings(root, accounts=("XX",))
@@ -115,6 +135,7 @@ def run(root=None, report_dir=None, now=None, capture=True):
                 (stops if late else notes).append(msg)
         except (ValueError, FileNotFoundError) as err:
             stops.append(f"forecast check refused: {err}")
+        stops, at_end = stops + at_end, []
         note = [
             f"# XX daily note, close {last.as_of}",
             "",
@@ -127,4 +148,4 @@ def run(root=None, report_dir=None, now=None, capture=True):
             "- captured: " + (", ".join(f"{r['name']}={r['result']}" for r in records) or "skipped"),
         ] + [f"- note: {n}" for n in notes] + [f"- STOP: {s}" for s in stops]
         (report_dir / f"{last.as_of}.md").write_text("\n".join(note) + "\n", encoding="utf-8")
-    return note, stops
+    return note or [f"- note: {n}" for n in notes], stops + at_end

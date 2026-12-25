@@ -11,10 +11,15 @@ forecast: computes the four models' forecasts from the origin close's data, save
 data/forecasts/ (it holds issuer-derived numbers; written once, never overwritten; back it up: the public
 log is useless without it) and appends its SHA-256 to the
 public log forward/forecast_log.jsonl. If the log write failed after the save, running it again logs the saved file
-(never a new forecast).  outcome: reads the SAVED forecast (its fingerprint must match the log), checks the month
-for void events (rule 8: the data's own checks, plus the operator's confirmation: --no-events after reviewing the
-issuer's notices, or --void "..."), then appends each model's PITs, or the void and its reason.  report: appends
-rule 9's summary to the log after every 12 outcome entries and after the last.  summary: prints that table.
+(never a new forecast).  The index closes come from files saved by the entry's deadline (FC2 rule 3): without one, M5
+and M6 are void. If only a later file holds the VIX, the command stops: --late-vix then records M1-M4 with that file.
+The owner decides this, because FC1 rule 7 drops no month and FC1 rule 3 does not name the file.  A late run also
+builds the origin's table row again from the files saved by the deadline. If a number differs, or no such file exists,
+the command stops: --late-tables then records the values of today's tables, and the saved forecast shows both.  outcome: reads the
+SAVED forecast (its fingerprint must match the log), checks the month for void events (rule 8: the data's own checks,
+plus the operator's confirmation: --no-events after reviewing the issuer's notices, or --void "..."), then appends
+each model's PITs, or the void and its reason.  report: appends rule 9's summary to the log after every 12 outcome
+entries and after the last.  summary: prints that table.
 
 --dry-run --log PATH --store DIR [--target YYYY-MM-DD]: the same steps on any close, into a scratch log and folder,
 for testing; dry runs never write to the public log.
@@ -22,6 +27,7 @@ Research, not investment advice.
 """
 import argparse
 import json
+import os
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -42,6 +48,23 @@ def store_path(store, origin):
     return Path(store) / f"FC1_{origin}.json"
 
 
+def write_once(path, data):
+    """Save bytes under a new name, whole or not at all: write a temporary file beside it, flush it to the disk, then
+    rename it. A crash leaves only the temporary file, never half a forecast under the final name (audit of v0.3.1,
+    S5-8). Never overwrites."""
+    part = path.with_name(f"{path.name}.{os.getpid()}.part")
+    try:
+        with open(part, "xb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        if path.exists():                                # Windows refuses the rename itself; other systems would not
+            raise FileExistsError(f"{path} already exists")
+        os.rename(part, path)
+    finally:
+        part.unlink(missing_ok=True)
+
+
 def cmd_forecast(a, log, store):
     t = date.fromisoformat(a.origin)
     T = date.fromisoformat(a.target) if a.dry_run and a.target else fc.target_for(t)
@@ -57,7 +80,12 @@ def cmd_forecast(a, log, store):
             return 2
         # Saved but never logged (the log write failed): log the SAVED bytes once; never recompute (D04)
         raw = path.read_bytes()
-        record = json.loads(raw)
+        try:
+            record = json.loads(raw)
+        except ValueError:                               # half a file, or bytes that are no text (S5-8)
+            print(f"{path} is not readable: an earlier save was cut off. The log holds no forecast for {t}, so nothing "
+                  "is lost: move that file to another folder, then run this command again; nothing recorded")
+            return 2
         if fc.canonical(record) != raw:
             print(f"{path.name} is not a forecast this tool wrote (bytes are not canonical); nothing recorded")
             return 2
@@ -68,12 +96,40 @@ def cmd_forecast(a, log, store):
         print(f"the log already holds the forecast for {t}, but {path} is missing: restore it from your backup of "
               "data/forecasts/ (never recompute a logged forecast); nothing done")
         return 2
-    if fc.is_late(t, _now(a)):
+    late = fc.is_late(t, _now(a))
+    if late:
         print("note: past the deadline; the entry will be marked late (it still counts)")
     # the inputs FIRST: load_inputs fetches a fresh VIX file when no saved one holds t, and input_provenance reads the
     # saved files without fetching (first FC1 run, 2026-11-02: the FC2 hook had put provenance first, which failed)
-    inputs = fc.load_inputs(t)
-    provenance = fc.input_provenance(t)
+    try:
+        inputs = fc.load_inputs(t)
+        provenance = fc.input_provenance(t)
+    except ValueError as err:
+        print(f"no forecast for {t}: {err}; nothing recorded")
+        return 2
+    vix = provenance.get("vix", {})
+    if vix.get("saved_after_deadline"):                  # never silently (audit of v0.3.1, S5-3)
+        if not a.late_vix:
+            print(f"no VIX file saved by the deadline ({fc.deadline_utc(t)}) holds a close for {t}; the one that does "
+                  f"was saved on {vix['fetched_utc_date']}. Cboe revises closes, so M4 could differ from an on-time run. "
+                  "Look for an earlier copy first (a backup, the cloud captures). FC1 rule 7 drops no month and rule 3 "
+                  "does not name the file: if the owner accepts the later file for M4, run this again with --late-vix "
+                  "(M5 and M6 are void either way, FC2 rules 2 and 3); nothing recorded")
+            return 2
+        print(f"note: --late-vix: M4 uses a VIX file saved on {vix['fetched_utc_date']}, after the deadline; the saved "
+              "forecast says so")
+    tables = fc.late_tables(t) if late else None
+    if tables:                                           # the same for the other inputs: never silently
+        why = ("no file saved by then gives them (" + tables["missing"] + ")" if "missing" in tables else
+               "; ".join(f"{k} is {now:.10g} in the table and was {then:.10g}"
+                         for k, (now, then) in tables["changed"].items()))
+        print(f"the tables' numbers for {t} do not all come from files saved by the deadline ({tables['deadline']}): {why}")
+        if not a.late_tables:
+            print("FC1 rule 3 does not say which file counts. If the owner accepts the numbers in the tables, run this "
+                  "again with --late-tables; nothing recorded")
+            return 2
+        print("note: --late-tables: the forecast uses the numbers in the tables; the saved forecast says so")
+        provenance["tables_after_deadline"] = tables
     fc2_models = fc2.active(t)
     if a.dry_run and a.fc2_draft:                        # dry runs only: the draft FC2 models, before any freeze
         draft = json.loads(Path(a.fc2_draft).read_text(encoding="utf-8"))
@@ -81,14 +137,13 @@ def cmd_forecast(a, log, store):
     indices, void = None, None
     if fc2_models:
         try:
-            indices, provenance["fc2_indices"] = fc2.index_closes(t)
-        except ValueError as err:                         # FC2 never blocks FC1 (code review, 2026-10-23)
-            void = str(err)
+            indices, provenance["fc2_indices"] = fc2.index_closes(t, now=_now(a))
+        except Exception as err:  # noqa: BLE001 - FC2 never stops FC1, whatever fails (FC2 rule 2; S5-2)
+            void = err
     record = fc.make_forecast(inputs, T, a.paths, provenance=provenance, fc2_models=fc2_models,
                               fc2_indices=indices, fc2_void=void)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "xb") as fh:                         # exclusive create: never overwrite a saved forecast
-        fh.write(fc.canonical(record))
+    write_once(path, fc.canonical(record))               # never overwrites a saved forecast
     entry = fc.append_log(fc.forecast_entry(record), log, now=_now(a), any_close=a.dry_run)
     print(f"forecast {t} -> {T}: saved {path.name}; log entry {entry['row_hash'][:12]} (late: {entry['late']})")
     for name, m in record["models"].items():
@@ -108,7 +163,12 @@ def cmd_outcome(a, log, store):
     if not path.exists():
         print(f"{path} is missing: restore the saved forecast from your backup of data/forecasts/; nothing recorded")
         return 2
-    record = json.loads(path.read_bytes())
+    try:
+        record = json.loads(path.read_bytes())
+    except ValueError:
+        print(f"{path} is not readable: restore the saved forecast from your backup of data/forecasts/; nothing "
+              "recorded")
+        return 2
     logged = [e for e in fc.read_log(log) if e["kind"] == "forecast" and e["origin"] == t.isoformat()]
     if not logged:
         print(f"no forecast for {t} in {log}")
@@ -195,6 +255,10 @@ def main(argv):
     ap.add_argument("--void")
     ap.add_argument("--no-events", action="store_true",
                     help="outcome: you reviewed the issuer's notices and no void event (rule 8) happened")
+    ap.add_argument("--late-vix", action="store_true",
+                    help="forecast: the owner accepts, for M4, a VIX file saved after the entry's deadline")
+    ap.add_argument("--late-tables", action="store_true",
+                    help="forecast: the owner accepts table numbers from files saved after the entry's deadline")
     ap.add_argument("--paths", type=int, default=fc.PATHS)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--log")
@@ -210,6 +274,8 @@ def main(argv):
     store = Path(a.store) if a.dry_run else fetch.data_dir() / "forecasts"
     if a.cmd in ("forecast", "outcome") and not a.origin:
         ap.error("--origin is required")
+    if (a.late_vix or a.late_tables) and a.cmd != "forecast":
+        ap.error("--late-vix and --late-tables are for the forecast command")
     if a.void and a.no_events:
         ap.error("--void and --no-events contradict each other")
     return {"due": cmd_due, "forecast": cmd_forecast, "outcome": cmd_outcome, "report": cmd_report,

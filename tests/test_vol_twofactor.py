@@ -33,6 +33,12 @@ Judges (tolerances fixed 2026-10-23, before the first run; SE = Monte Carlo stan
 9. Price tables for two factors (step 6; tolerances fixed 2026-10-23 from the table's measured error model, before
    this test's first run): (a) cos_call_surface_two equals cos_prices state by state (1e-13 per unit forward);
    (b) on 300 random states the table is within 2e-6 of COS at 2.2 years, 5e-6 at half a year and 2e-5 at one month;
+   (b2) (added 2026-12-25, audit of v0.3.1, S1-3) near the money at low variance those states say nothing, and the
+   table is about 10 times worse there. For the FC2 models M5 and M6, on every state of a scan with |k| at most 0.15
+   and vols of 0 to 20%, against the direct COS price (the integral pricer confirms the worst state): the largest error is at most 3.5e-4 at 10 days, 3.2e-4 at 31
+   days, 7e-5 at 91 days and 1e-5 at 183 days; farther than 0.05 from the money it is at most 7e-6; and a k step 4
+   times finer brings the 31-day figure below 1e-5, so the step is the cause. The limits are the measured figures
+   (pricetable.build_two gives them) with a margin, not a target;
    (c) a state outside the grid is priced exactly; (d) the martingale identity: the option marked by the tables
    along two-factor paths (forward terms) averages to today's price within 3 SE at 0.5 and 2.0 years.
 """
@@ -317,6 +323,50 @@ for tau9, tol9 in ((2.2, 2e-6), (0.5, 5e-6), (1 / 12, 2e-5)):
     ex9 = np.array([pricers.cos_prices(at(B2, a, b), 1.0, np.exp(kk), tau9)[0] for kk, a, b in zip(k9, a9, b9)])
     check(f"(b) the table at tau = {tau9:.3f} is within {tol9:.0e} of COS on 300 random states "
           f"(worst {np.max(np.abs(got9 - ex9)):.1e})", np.max(np.abs(got9 - ex9)) < tol9)
+# (b2) A patch of the default table (the same steps, read from build_two's defaults) around the money.
+import inspect  # noqa: E402
+
+from definedtarget.forward import fc2  # noqa: E402
+
+grid0 = {k_: p_.default for k_, p_ in inspect.signature(pricetable.build_two).parameters.items()
+         if p_.default is not inspect.Parameter.empty}
+dk0 = (grid0["k_max"] - grid0["k_min"]) / (grid0["nk"] - 1)
+ds0 = tuple(s_ / (n_ - 1) for s_, n_ in zip(grid0["s_max"], grid0["ns"]))
+k_near = np.linspace(-0.15, 0.15, 61)
+states_near = [(a_ ** 2, b_ ** 2) for a_ in (0.0, 0.01, 0.02, 0.04, 0.06, 0.1, 0.2) for b_ in (0.0, 0.01, 0.025, 0.05, 0.1, 0.2)]
+
+
+def patch_error(model, tau, finer=1):
+    """The table's error on every (state, k): rows as states_near, columns as k_near."""
+    half = 24
+    tab = pricetable.build_two(model, tau, k_min=-half * dk0, k_max=half * dk0, nk=2 * half * finer + 1,
+                               s_max=(13 * ds0[0], 13 * ds0[1]), ns=(14, 14))
+    got = pricetable.calls_two(tab, np.tile(k_near, len(states_near)), *np.repeat(states_near, k_near.size, axis=0).T)
+    exact = np.array([pricers.cos_prices(at(model, a_, b_), 1.0, np.exp(k_near), tau) for a_, b_ in states_near])
+    err_ = np.abs(got.reshape(exact.shape) - exact)
+    i_, j_ = np.unravel_index(np.argmax(err_), err_.shape)
+    judge_ = pricers.integral_prices(at(model, *states_near[i_]), 1.0, np.exp(k_near[[j_]]), tau)[0]
+    judges.append(abs(float(exact[i_, j_] - judge_)))
+    return err_
+
+
+away, judges = np.abs(k_near) > 0.05, []
+for name in ("M5", "M6"):
+    m_near = fc2.model_at(fc2.PARAMS[name], 0.01, 0.02)
+    seen, wings = {}, 0.0
+    for days_, limit in ((10, 3.5e-4), (31, 3.2e-4), (91, 7e-5), (183, 1e-5)):
+        err = patch_error(m_near, days_ / 365)
+        seen[days_] = (float(err.max()), limit)
+        wings = max(wings, float(err[:, away].max()))
+    check(f"(b2) {name} near the money at low variance: the largest table error is "
+          + ", ".join(f"{e:.1e} at {d_} days" for d_, (e, _) in seen.items()) + " (limits 3.5e-4, 3.2e-4, 7e-5, 1e-5)",
+          all(e <= limit for e, limit in seen.values()), seen)
+    check(f"... farther than 0.05 from the money it is {wings:.1e} (limit 7e-6)", wings <= 7e-6, wings)
+    fine = float(patch_error(m_near, 31 / 365, finer=4).max())
+    check(f"... with a k step 4 times finer the 31-day error is {fine:.1e} (below 1e-5): the k step is the cause",
+          fine < 1e-5, fine)
+check(f"... and at the worst state of each table the COS price is the integral price (largest gap {max(judges):.0e}, "
+      "limit 1e-9)", max(judges) < 1e-9, judges)
 far, nout = pricetable.calls_two(tables[2.2], [0.1], [5.0], [0.03], return_outside=True)
 check("(c) a state outside the grid (fast vol 224%) is priced exactly by COS",
       nout == 1 and far[0] == pricers.cos_prices(at(B2, 5.0, 0.03), 1.0, np.exp(0.1), 2.2)[0])

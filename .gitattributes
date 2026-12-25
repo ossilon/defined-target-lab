@@ -2,3 +2,7 @@
 # written on Windows). Without this, git could convert the line endings and the proof would no longer match.
 forward/predictions.jsonl -text
 *.ots binary
+# Keep the forecast log as it is written, too (LF). Its hash chain covers the values of each entry, not the line endings.
+forward/forecast_log.jsonl -text
+# Source files have LF line endings in every copy, so their SHA-256 is the same on Windows and on other systems.
+*.py text eol=lf

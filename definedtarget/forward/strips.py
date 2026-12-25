@@ -46,12 +46,12 @@ def symbols():
 def parse(reply_text):
     """({symbol: (bid, ask), reference: (close, None)}, [missing symbols]). Refuses anything but a successful reply."""
     reply = json.loads(reply_text)
-    if not reply.get("success") or not isinstance(reply.get("data"), dict):
+    if not isinstance(reply, dict) or not reply.get("success") or not isinstance(reply.get("data"), dict):
         raise ValueError("not a successful TradingView batch reply")
     wanted = set(symbols())
     quotes = {}
     for sym, row in reply["data"].items():
-        if sym not in wanted:
+        if sym not in wanted or row is None:
             continue                                            # never file a symbol the grid did not ask for
         if sym in REFERENCE:
             if row.get("close") is not None:
@@ -79,45 +79,36 @@ def row_delay(mode):
 
 
 def store(reply_text, read_utc, root=None):
-    """Check and file one reply. Returns a summary dict; a repeated reply for the same read time changes nothing.
-    Each table row carries its own row's feed delay. (Code review, 2026-10-23: the first version took one delay for
+    """Check and file one reply, as listed.store does (a repeat adds only the table rows that an earlier run could not
+    write). Each table row carries its own row's feed delay. (Code review, 2026-10-23: the first version took one delay for
     the whole reply from listed.feed_delay_seconds, which refuses a reply whose rows disagree, so one odd row lost
     the whole close.) The summary's feed_delay_s is the common delay, or None when the quoted rows disagree."""
+    root = fetch.data_dir(root)
+    close, in_window, stamp, raw_path, reply_text, new = listed.raw_reply("tradingview_strips", reply_text, read_utc,
+                                                                          root)
     quotes, missing = parse(reply_text)
     data = json.loads(reply_text)["data"]
     delays = {sym: row_delay(data[sym].get("update_mode")) for sym in quotes if sym not in REFERENCE}
     distinct = set(delays.values())
     delay = distinct.pop() if len(distinct) == 1 else None
-    close, in_window = listed.close_for(read_utc)
-    root = fetch.data_dir(root)
-    raw_dir = root / "raw" / "tradingview_strips" / close.isoformat()
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    stamp = read_utc.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    raw_path = raw_dir / f"{stamp}.json"
-    quoted = {code: sum(1 for k in STRIKES if option_symbol(code, k) in quotes) for code in EXPIRIES}
-    summary = {"close": close, "in_window": in_window, "feed_delay_s": delay, "quoted": quoted, "missing": missing,
-               "raw": raw_path, "new": not raw_path.exists()}
-    if not summary["new"]:
-        return summary
-    with open(raw_path, "x", encoding="utf-8") as fh:            # exclusive: never overwrite a raw reply
-        fh.write(reply_text)
-    table = root / "tables" / "listed_strips.csv"
-    table.parent.mkdir(parents=True, exist_ok=True)
-    first = not table.exists()
+    if new:
+        raw_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(raw_path, "x", encoding="utf-8") as fh:        # exclusive: never overwrite a raw reply
+            fh.write(reply_text)
     spx = quotes.get("SP:SPX", (None,))[0]
     spy = quotes.get("AMEX:SPY", (None,))[0]
-    with open(table, "a", newline="", encoding="utf-8") as fh:
-        w = csv.writer(fh)
-        if first:
-            w.writerow(COLUMNS)
-        for code, expiry in EXPIRIES.items():
-            for k in STRIKES:
-                sym = option_symbol(code, k)
-                if sym in quotes:
-                    bid, ask = quotes[sym]
-                    w.writerow([close.isoformat(), stamp, in_window, delays[sym], sym, expiry.isoformat(), k, bid,
-                                ask, spx, spy])
-    return summary
+    rows = []
+    for code, expiry in EXPIRIES.items():
+        for k in STRIKES:
+            sym = option_symbol(code, k)
+            if sym in quotes:
+                bid, ask = quotes[sym]
+                rows.append([close.isoformat(), stamp, in_window, delays[sym], sym, expiry.isoformat(), k, bid, ask, spx,
+                             spy])
+    added = listed.add_rows(root / "tables" / "listed_strips.csv", COLUMNS, rows)
+    quoted = {code: sum(1 for k in STRIKES if option_symbol(code, k) in quotes) for code in EXPIRIES}
+    return {"close": close, "in_window": in_window, "feed_delay_s": delay, "quoted": quoted, "missing": missing,
+            "raw": raw_path, "new": new or added > 0}
 
 
 def load(root=None):

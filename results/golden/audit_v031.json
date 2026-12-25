@@ -1,0 +1,319 @@
+{
+ "kind": "audit aggregates",
+ "numbers": {
+  "M5 at 63 sessions": [
+   0.13,
+   0.09
+  ],
+  "M5 less the call: trades, week": [
+   0.3,
+   0.1,
+   0.5,
+   0.1
+  ],
+  "M6 drifts: states, prices": [
+   0.0126,
+   0.0738
+  ],
+  "M6 less: trades, 63 sessions": [
+   0.3,
+   0.1,
+   0.6,
+   0.1
+  ],
+  "NAV fall at 1.0, 0.3, 0": [
+   38.0,
+   44.0,
+   46.0
+  ],
+  "RMSE in 2025 and 2026": [
+   0.16,
+   1.52
+  ],
+  "SE of the closing slide: first, robust": [
+   0.13,
+   0.4
+  ],
+  "VIX1Y rule: trades, 63 sessions": [
+   3.6,
+   2.6
+  ],
+  "after the freeze: call, M5, M6": [
+   -0.2,
+   0.35,
+   0.8,
+   0.14,
+   -0.3,
+   0.13
+  ],
+  "all sessions: within 10%": 29.0,
+  "beats SPY without it": [
+   26.4,
+   28.6
+  ],
+  "collapse: M5, M6": [
+   0.6,
+   1.6
+  ],
+  "daily slide with 2.2 years left": 0.7,
+  "eta: smile, SE, 2009, 2020, July 2020": [
+   1.31,
+   0.23,
+   0.73,
+   1.27,
+   0.6
+  ],
+  "fall of 50%: M5, M6, constant": [
+   6.3,
+   9.5,
+   0.5
+  ],
+  "fall of 90%: M5, M6": [
+   1.4,
+   3.2
+  ],
+  "five falls": [
+   -19.4,
+   -19.8,
+   -33.9,
+   -25.4,
+   -18.9
+  ],
+  "from the high: fall, vol": [
+   18.9,
+   0.9
+  ],
+  "last trade: hours, percent after it": [
+   2.8,
+   37.0
+  ],
+  "lowest strike: M5, M6": [
+   1.19,
+   0.9
+  ],
+  "new strike: ratio M5, M6": [
+   0.93,
+   0.99
+  ],
+  "new strike: within 10%": [
+   46.0,
+   42.0
+  ],
+  "new strike: within 20%": [
+   80.0,
+   75.0
+  ],
+  "one-year index gap: M6, M5": [
+   6.0,
+   0.3
+  ],
+  "other pairs: slide, SE": [
+   -0.2,
+   0.17
+  ],
+  "peaks: start gap, D5, D6, C, ratios": [
+   12.0,
+   3.02,
+   3.11,
+   2.88,
+   1.01,
+   1.03
+  ],
+  "ratio by time left: long, short": [
+   0.96,
+   1.19
+  ],
+  "robust SE: F23": 0.1,
+  "robust SE: constant, low, high": [
+   1.3,
+   1.0,
+   1.7
+  ],
+  "robust SE: slopes, difference": [
+   0.05,
+   0.16,
+   -0.17,
+   0.12
+  ],
+  "sell-off: index, call, M5, M6": [
+   10.7,
+   0.8,
+   0.6,
+   1.7
+  ],
+  "slide rule RMSE at 1.0, 0.3, 0": [
+   3.62,
+   2.55,
+   2.1
+  ],
+  "slope at the trade: test, full, pairs": [
+   0.83,
+   0.18,
+   0.51,
+   0.13,
+   96.0
+  ],
+  "spring 2025: slide, SE, pairs": [
+   1.0,
+   0.13,
+   28.0
+  ],
+  "touch 2x: D5, D6, C": [
+   77.0,
+   78.0,
+   75.0
+  ],
+  "vols at the trades": [
+   14.4,
+   15.7,
+   15.3,
+   14.8
+  ],
+  "vols of the first version": [
+   14.0,
+   16.3,
+   13.5
+  ]
+ },
+ "source_sha256": "43217a73ffc937cf8170df5f017e4d59f201e76a1a0cdea8520dc88e4bc29b40",
+ "tables": {
+  "error by quarter": {
+   "2025 Q3": [
+    11.0,
+    0.0,
+    0.1,
+    2.23
+   ],
+   "2025 Q4": [
+    7.0,
+    -0.11,
+    0.22,
+    1.69
+   ],
+   "2026 Q1": [
+    6.0,
+    -0.56,
+    0.59,
+    1.45
+   ],
+   "2026 Q2": [
+    11.0,
+    -1.29,
+    1.41,
+    0.71
+   ],
+   "2026 Q3": [
+    19.0,
+    -1.76,
+    1.77,
+    0.5
+   ],
+   "After the freeze (exploratory, mid quotes)": [
+    30.0,
+    -1.18,
+    1.2,
+    0.4
+   ]
+  },
+  "error, first and last 27 days": {
+   "B2": [
+    0.38,
+    1.72
+   ],
+   "constant": [
+    1.83,
+    0.53
+   ]
+  },
+  "indices of the models": {
+   "M5": [
+    15.4,
+    17.9,
+    19.91,
+    22.09
+   ],
+   "M6": [
+    16.12,
+    19.95,
+    23.41,
+    27.93
+   ],
+   "Observed": [
+    15.27,
+    17.96,
+    19.92,
+    21.66
+   ]
+  },
+  "size of the fall": {
+   "0 to 10%": [
+    -0.4,
+    -1.1,
+    1.4
+   ],
+   "10% or more": [
+    1.3,
+    -1.7,
+    5.9
+   ],
+   "20% or more": [
+    9.5,
+    4.3,
+    13.9
+   ]
+  },
+  "slide of the listed call": {
+   "About 63 sessions": [
+    0.3,
+    0.3,
+    0.14
+   ],
+   "Consecutive trades": [
+    1.15,
+    0.3,
+    0.24
+   ],
+   "Days with 5 or more contracts": [
+    1.05,
+    0.15,
+    0.21
+   ],
+   "Monthly": [
+    -0.3,
+    -0.2,
+    0.3
+   ],
+   "Weekly": [
+    0.8,
+    -0.05,
+    0.17
+   ]
+  },
+  "slide on equal terms": {
+   "About 63 sessions": [
+    0.3,
+    0.1,
+    0.15,
+    0.1,
+    -0.3,
+    0.1
+   ],
+   "Consecutive trades": [
+    0.3,
+    0.2,
+    0.6,
+    0.2,
+    0.0,
+    0.2
+   ],
+   "Weekly": [
+    -0.05,
+    0.2,
+    0.5,
+    0.2,
+    -0.2,
+    0.2
+   ]
+  }
+ }
+}

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """What a buyer of XX lives through under the v0.3.1 dynamics model, beside F17's constant vol and slide rule.
 
-    py -I scripts\\xx_dynamics_study.py [--paths N] [--big N]      From target_funds/.
+    py -I scripts\\xx_dynamics_study.py [--paths N] [--big N] [--skip-identities] [--data-as-of YYYY-MM-DD]
+                                                                                        From target_funds/.
 
 Fixed before the first run (2026-10-23):
 Inputs: F17's 2026-10-13 example (SPY 778.01; XX = 0.48 calls at 995.01 + 0.2474 cash, 0.99% fee; rate 4.86498%;
@@ -33,6 +34,9 @@ vol of 300% (the old grid sent 0.7% (M5) and 1.8% (M6) of all marks to COS one b
 (b) uses its own grid with the finer slow-vol step, and a column P(end > 26.51) shows a buyer at the published NAV
 (the markings start from different model NAVs: M5 23.96, M6 26.76, constant vol 26.49).
 Prints aggregates only; research, not investment advice.
+Added 2026-12-25 (audit of v0.3.1; nothing above changed): the run manifest names every data file read; --data-as-of
+reads the saved file versions of a date; --skip-identities leaves out the accuracy target's two identities, most of
+the run time (about 4 hours), and prints every other line of the full run.
 """
 import argparse
 import hashlib
@@ -44,6 +48,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "scripts"))
 
 import numpy as np  # noqa: E402
 
@@ -55,6 +60,7 @@ from definedtarget.forward import forecast as fc  # noqa: E402
 from definedtarget.montecarlo import manifest  # noqa: E402
 from definedtarget.montecarlo import paths as lp  # noqa: E402
 from definedtarget.volmodel import pricers, pricetable as pt, stochvol  # noqa: E402
+from study_inputs import add_as_of, recorded  # noqa: E402
 
 S0, R, SEED, DAY = 778.01, 0.0486498, 2026, date(2026, 10, 13)
 GRID = dict(k_min=-2.0, k_max=4.0, nk=481, s_max=(1.5, 3.0), ns=(61, 61))          # the daily marks
@@ -69,7 +75,7 @@ def stack_for(model, horizon):
     """The model's table stack, from the private cache when it is there. The key holds the model, the grid and the
     SHA-256 of the code that builds tables (code review, 2026-10-24: without it, a change to the pricers would reuse
     stale tables)."""
-    code = [hashlib.sha256((REPO / "definedtarget" / "volmodel" / f).read_bytes()).hexdigest()
+    code = [manifest.sha256_code(REPO / "definedtarget" / "volmodel" / f)
             for f in ("pricetable.py", "pricers.py", "heston.py", "black.py")]
     key = json.dumps([[getattr(f, a) for a in ("theta", "kappa", "eta", "rho")] for f in (model.f1, model.f2)]
                      + [horizon, STACK_N, STACK_TAU_MIN, sorted(GRID.items()), code], default=list)
@@ -94,11 +100,60 @@ def row(label, o, n0):
             f"{(o['nav_end'] > PUBLISHED_NAV).mean():.1%} |")
 
 
-def main(argv):
+def identities(models, times, T, q, big):
+    """The accuracy target's two identities for each model (see the module docstring)."""
+    print("\nThe accuracy target's identities for the dynamics model (forward terms, the option per unit forward)")
+    K = 995.01 / (S0 * math.exp((R - q) * T))
+    for name, m in models.items():
+        exact = float(pricers.prices(m, 1.0, K, T, check=True)[0])
+        s1 = s2 = 0.0
+        n = 0
+        for c0 in range(0, big, 4_000_000):
+            nn = min(4_000_000, big - c0)
+            o = stochvol.simulate_two_model(m, SEED, nn, times, path0=c0)
+            pay = np.maximum(np.exp(o["log_end"]) - K, 0.0)
+            s1 += float(pay.sum())
+            s2 += float((pay * pay).sum())
+            n += nn
+        mean = s1 / n
+        se = math.sqrt(max(s2 / n - mean * mean, 0.0) / n)
+        print(f"(a) {name}: Monte Carlo {mean:.6f} vs COS {exact:.6f}: bias {100 * (mean / exact - 1):+.4f}% "
+              f"(SE {100 * se / exact:.4f}%; {n:,} paths, daily steps); within 3 SE: {abs(mean - exact) < 3 * se}; "
+              f"|bias| at most 0.1%: {abs(mean / exact - 1) <= 0.001}")
+        cps = tuple(range(67, 67 * 13, 67))                       # 12 checkpoints, sessions 67 to 804
+        tabs = [pt.build_two(m, T - float(times[k]), **GRID_B) for k in cps]
+        sums = np.zeros((len(cps), 2))
+        n = 0
+        for c0 in range(0, 16_000_000, 2_000_000):
+            o = stochvol.simulate_two_model(m, SEED + 1, 2_000_000, times, checkpoints=cps, path0=c0)
+            for j, tab in enumerate(tabs):
+                x = o["at_checkpoint"][:, j]
+                mark = np.exp(x) * pt.calls_two(tab, math.log(K) - x, o["v_at_checkpoint"][:, j, 0],
+                                                o["v_at_checkpoint"][:, j, 1])
+                sums[j] += float(mark.sum()), float((mark * mark).sum())
+            n += 2_000_000
+        cells, ok = [], True
+        for j, k in enumerate(cps):
+            mean = sums[j, 0] / n
+            se = math.sqrt(max(sums[j, 1] / n - mean * mean, 0.0) / n)
+            gap, rse = 100 * (mean / exact - 1), 100 * se / exact
+            ok = ok and abs(mean - exact) < 3 * se and rse <= 0.05
+            cells.append(f"{k}: {gap:+.3f}% (SE {rse:.3f}%)")
+        print(f"(b) {name}: discounted mark / today's price - 1 at sessions " + "; ".join(cells)
+              + f"; all within 3 SE with SE at most 0.05%: {ok}")
+
+
+def arguments(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--paths", type=int, default=200_000)
     ap.add_argument("--big", type=int, default=100_000_000)
-    a = ap.parse_args(argv)
+    ap.add_argument("--skip-identities", action="store_true")
+    add_as_of(ap)
+    return ap.parse_args(argv)
+
+
+def main(argv):
+    a = arguments(argv)
     times = lp.times_from_dates(nyse.sessions(DAY, date(2030, 1, 10)))
     T = float(times[-1])
     q = R - math.log(882.2603 / S0) / T
@@ -149,45 +204,10 @@ def main(argv):
         print(f"| dynamics {name} | " + " | ".join(
             f"{100 * (c.mean() - 1):+.2f}% (+/- {100 * c.std(ddof=1) / math.sqrt(c.size):.2f}%)" for c in d.T) + " |")
 
-    print("\nThe accuracy target's identities for the dynamics model (forward terms, the option per unit forward)")
-    K = 995.01 / (S0 * math.exp((R - q) * T))
-    for name, m in models.items():
-        exact = float(pricers.prices(m, 1.0, K, T, check=True)[0])
-        s1 = s2 = 0.0
-        n = 0
-        for c0 in range(0, a.big, 4_000_000):
-            nn = min(4_000_000, a.big - c0)
-            o = stochvol.simulate_two_model(m, SEED, nn, times, path0=c0)
-            pay = np.maximum(np.exp(o["log_end"]) - K, 0.0)
-            s1 += float(pay.sum())
-            s2 += float((pay * pay).sum())
-            n += nn
-        mean = s1 / n
-        se = math.sqrt(max(s2 / n - mean * mean, 0.0) / n)
-        print(f"(a) {name}: Monte Carlo {mean:.6f} vs COS {exact:.6f}: bias {100 * (mean / exact - 1):+.4f}% "
-              f"(SE {100 * se / exact:.4f}%; {n:,} paths, daily steps); within 3 SE: {abs(mean - exact) < 3 * se}; "
-              f"|bias| at most 0.1%: {abs(mean / exact - 1) <= 0.001}")
-        cps = tuple(range(67, 67 * 13, 67))                       # 12 checkpoints, sessions 67 to 804
-        tabs = [pt.build_two(m, T - float(times[k]), **GRID_B) for k in cps]
-        sums = np.zeros((len(cps), 2))
-        n = 0
-        for c0 in range(0, 16_000_000, 2_000_000):
-            o = stochvol.simulate_two_model(m, SEED + 1, 2_000_000, times, checkpoints=cps, path0=c0)
-            for j, tab in enumerate(tabs):
-                x = o["at_checkpoint"][:, j]
-                mark = np.exp(x) * pt.calls_two(tab, math.log(K) - x, o["v_at_checkpoint"][:, j, 0],
-                                                o["v_at_checkpoint"][:, j, 1])
-                sums[j] += float(mark.sum()), float((mark * mark).sum())
-            n += 2_000_000
-        cells, ok = [], True
-        for j, k in enumerate(cps):
-            mean = sums[j, 0] / n
-            se = math.sqrt(max(sums[j, 1] / n - mean * mean, 0.0) / n)
-            gap, rse = 100 * (mean / exact - 1), 100 * se / exact
-            ok = ok and abs(mean - exact) < 3 * se and rse <= 0.05
-            cells.append(f"{k}: {gap:+.3f}% (SE {rse:.3f}%)")
-        print(f"(b) {name}: discounted mark / today's price - 1 at sessions " + "; ".join(cells)
-              + f"; all within 3 SE with SE at most 0.05%: {ok}")
+    if a.skip_identities:
+        print("\n--skip-identities: the accuracy target's identities (a) and (b) were not run.")
+    else:
+        identities(models, times, T, q, a.big)
 
     print("\nThe vol crush: the model's vol at XX's strike, change from day 0 (median, vol points), for paths down by "
           "at least 10/15/20% at session 63")
@@ -208,8 +228,9 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    with manifest.run("xx_dynamics_study", sys.argv[1:], REPO / "results" / "manifests", REPO,
-                      ("scripts/xx_dynamics_study.py",), seeds=[SEED]) as run:
+    args = arguments(sys.argv[1:])
+    with recorded("xx_dynamics_study", sys.argv[1:], args.data_as_of, ("scripts/xx_dynamics_study.py",),
+                  seeds=[SEED]) as run:
         rc = main(sys.argv[1:])
     print(f"\nrun manifest: results/manifests/{run['path'].name}")
     sys.exit(rc)

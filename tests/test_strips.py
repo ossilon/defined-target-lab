@@ -50,10 +50,18 @@ check("the reference closes are kept", q["SP:SPX"] == (7712.57, None))
 check("strikes not returned are missing", strips.option_symbol("271217", 6500) in missing
       and strips.option_symbol("271217", 8000) not in missing and len(missing) == 21, len(missing))   # 26 - 3 - 2
 raises("a failed reply is refused", lambda: strips.parse(reply({}, success=False)), "not a successful")
-for why, quote in (("a crossed quote", (606.0, 605.5)), ("a zero ask", (602.6, 0.0)), ("a missing bid", (None, 605.5))):
+for why, quote in (("a crossed quote", (606.0, 605.5)), ("a zero ask", (602.6, 0.0)), ("a missing bid", (None, 605.5)),
+                   ("a zero bid (no two-sided quote; a midpoint would halve the price)", (0.0, 605.5))):
     qb, mb = strips.parse(reply({("271217", 8000): quote, ("281215", 8000): (1018.2, 1043.3)}))
     check(f"{why} counts as missing; the other strikes are kept",
           strips.option_symbol("271217", 8000) in mb and strips.option_symbol("281215", 8000) in qb)
+holes = strips.parse(reply({("271217", 8000): (602.6, 605.5)}, spx=None,
+                           extra={strips.option_symbol("281215", 8000): None, "AMEX:SPY": None}))
+check("an empty row and a reference price without a close count as missing; the quotes are kept (S5-4)",
+      holes[0] == {strips.option_symbol("271217", 8000): (602.6, 605.5)}
+      and {"SP:SPX", "AMEX:SPY", strips.option_symbol("281215", 8000)} <= set(holes[1]), holes)
+for text in ("[1, 2]", "null", '"ok"', '{"success": true, "data": []}'):
+    raises(f"a reply that is no batch reply is refused in those words: {text}", lambda x=text: strips.parse(x), "not a successful")
 stray = reply({("271217", 8000): (602.6, 605.5)},
               extra={"OPRA:SPX271217C8250.0": {"bid": 1.0, "ask": 2.0, "update_mode": "delayed_streaming_900"}})
 check("a symbol outside the grid is never filed", "OPRA:SPX271217C8250.0" not in strips.parse(stray)[0])
@@ -85,6 +93,9 @@ with tempfile.TemporaryDirectory() as tmp:
     check("one table row per quoted call, with expiry, strike, delay and both reference closes",
           len(rows) == 3 and rows[0]["expiry"] == "2027-12-17" and rows[0]["strike"] == "8000"
           and rows[0]["feed_delay_s"] == "900" and rows[0]["spx"] == "7712.57" and rows[0]["spy"] == "769.05", rows)
+    check("each row files the bid under 'bid' and the ask under 'ask', as the reply gives them",
+          {(r["symbol"], r["bid"], r["ask"]) for r in rows} == {("OPRA:SPX271217C8000.0", "602.6", "605.5"),
+          ("OPRA:SPX281215C8000.0", "1018.2", "1043.3"), ("OPRA:SPX291221C8500.0", "1107.5", "1183.3")}, rows)
     raw = Path(s1["raw"])
     check("the raw reply is kept byte for byte under tradingview_strips/<close>/",
           raw.read_text(encoding="utf-8") == good and raw.parent.name == "2026-10-21"
@@ -100,6 +111,47 @@ with tempfile.TemporaryDirectory() as tmp:
     with open(Path(tmp) / "tables" / "listed_strips.csv", encoding="utf-8") as fh:
         header = next(csv.reader(fh))
     check("the table header is the documented column list", header == strips.COLUMNS, header)
+
+# 3b. Audit of v0.3.1, S5-5: a table that could not be written is completed on the next run, once.
+with tempfile.TemporaryDirectory() as tmp:
+    table = Path(tmp) / "tables" / "listed_strips.csv"
+    table.mkdir(parents=True)                                    # a folder in its place: opening the table fails
+    failed = False
+    try:
+        strips.store(good, utc(2026, 10, 21, 20, 27), root=tmp)
+    except OSError:
+        failed = True
+    raws = list((Path(tmp) / "raw" / "tradingview_strips" / "2026-10-21").glob("*.json"))
+    check("a locked table: the error is raised, the raw reply is already on disk", failed and len(raws) == 1)
+    table.rmdir()
+    healed = strips.store(good, utc(2026, 10, 21, 20, 27), root=tmp)
+    check("... the next run files the three rows and says that it filed something",
+          healed["new"] and len(strips.load(tmp)) == 3, healed)
+    before = table.read_bytes()
+    check("... and the run after it changes nothing", not strips.store(good, utc(2026, 10, 21, 20, 27), root=tmp)["new"]
+          and table.read_bytes() == before)
+    cut = before.rstrip(b"\r\n")[:-9]                            # the last row is cut off (a full disk, a power cut)
+    table.write_bytes(cut)
+    strips.store(good, utc(2026, 10, 21, 20, 27), root=tmp)
+    check("... a table whose last row was cut off is repaired from the raw reply", table.read_bytes() == before)
+    table.write_bytes(cut)
+    raises("... but another reply never removes that line: the table is refused, with what to do",
+           lambda: strips.store(good, utc(2026, 10, 22, 20, 27), root=tmp), "ends in a line that was cut off")
+    check("... and it is left as it was", table.read_bytes() == cut)
+    strips.store(good, utc(2026, 10, 21, 20, 27), root=tmp)
+    strips.store(good, utc(2026, 10, 22, 20, 27), root=tmp)
+    check("... once the first reply is filed again, the other one goes in too",
+          table.read_bytes()[:len(before)] == before and len(strips.load(tmp)) == 6)
+    table.write_bytes(before)
+    other = reply({("271217", 8000): (1.0, 2.0)})
+    strips.store(other, utc(2026, 10, 21, 20, 27), root=tmp)
+    check("a different reply for a read time on file changes neither the raw reply nor the table",
+          raws[0].read_text(encoding="utf-8") == good and table.read_bytes() == before)
+    empty = reply({})
+    first = strips.store(empty, utc(2026, 12, 22, 21, 27), root=tmp)
+    check("a reply without one quote is filed once, with no row, and is not new again",
+          first["new"] and sum(first["quoted"].values()) == 0
+          and not strips.store(empty, utc(2026, 12, 22, 21, 27), root=tmp)["new"] and table.read_bytes() == before)
 
 # 4. Draft P3's market-time rule can be applied to the stored readings (16:27 read, 15-minute delay -> 16:12).
 close, market, ok = listed.p3_market_time(utc(2026, 10, 21, 20, 27), 900)

@@ -3,8 +3,8 @@
 Plain words
 - At the last NYSE session of each month (the origin, t) the engine forecasts XX's growth to the last session of the
   next month (the target, T): NAV(T) / NAV(t), as a full distribution, under four models (MODELS).
-- The forecast is fixed by the frozen rules and data dated t or earlier, so computing it a day late changes nothing.
-  It is saved privately (it holds issuer-derived numbers) and its SHA-256 fingerprint goes into the public,
+- The forecast is fixed by the frozen rules and data dated t or earlier. A late run gives the same forecast unless a
+  source revised one of its files after the deadline. late_tables() and index_close() look for that. It is saved privately (it holds issuer-derived numbers) and its SHA-256 fingerprint goes into the public,
   hash-chained log `forward/forecast_log.jsonl` at once.
 - When the month is over, the PIT (probability integral transform) is read off the SAVED forecast: the share of the
   forecast below what happened. Honest forecasts give PITs spread evenly between 0 and 1. The SPY PIT does the same
@@ -128,6 +128,16 @@ def is_late(close, now_utc):
     return now_utc.astimezone(NEW_YORK) > close_time(deadline(close))
 
 
+def deadline_utc(close):
+    """The deadline of an entry about `close`, written as the capture manifest writes its times."""
+    return close_time(deadline(close)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class NoClose(ValueError):
+    """No saved file gives the close that a rule asks for. Its text holds index names and dates only, never a price or
+    a path, so the public log may quote it."""
+
+
 def _grid(t, T, full=False):
     """(times, step of T): the sessions from t to T, then one step to expiry (the simulator needs the target date,
     and NAV at T depends only on the path up to T). The engine's draws are addressed by (seed, path, step), so steps
@@ -162,8 +172,8 @@ def make_forecast(inp, T, npaths=PATHS, provenance=None, fc2_models=None, fc2_in
     """The forecast record (saved privately): inputs, and per model the growth at LEVELS and SPY's lognormal terms;
     provenance: input_provenance() (which saved files the inputs came from), when known. fc2_models: {name: params}
     of protocol FC2's models (fc2.active(origin); FC1 rule 10), computed after M1-M4 from fc2_indices (that close's
-    VIX family); none before FC2's freeze date. FC2 never blocks FC1 (code review, 2026-10-23): if its inputs are
-    missing (fc2_void, the reason) or its model fails, the record holds M1-M4 and marks each FC2 model void."""
+    VIX family); none before FC2's freeze date. FC2 never stops FC1 (FC2 rule 2): if its inputs are missing (fc2_void,
+    the exception that said so) or its model fails for any reason, the record holds M1-M4 and marks that model void."""
     models = {}
     for name in MODELS:
         g, mu, tau1 = simulate_growth(inp, T, name, npaths)
@@ -174,11 +184,13 @@ def make_forecast(inp, T, npaths=PATHS, provenance=None, fc2_models=None, fc2_in
         from . import fc2
         for name, params in fc2_models.items():
             try:
-                if fc2_void:
-                    raise ValueError(fc2_void)
-                models[name] = fc2.model_record(inp, T, fc2_indices, params, npaths)
-            except (ValueError, ArithmeticError) as err:
-                models[name] = {"void": f"no FC2 forecast: {err}"}
+                if fc2_void is not None:
+                    raise fc2_void
+                m = fc2.model_record(inp, T, fc2_indices, params, npaths)
+                json.dumps(m, allow_nan=False)            # a forecast that holds a NaN is a failed model
+                models[name] = m
+            except Exception as err:  # noqa: BLE001 - rule 2 names no kind of failure (audit of v0.3.1, S5-2)
+                models[name] = _void(err)
     rec = {"protocol": "FC1", "origin": inp.origin.isoformat(), "target": T.isoformat(), "paths": npaths,
            "seed": seed_for(inp.origin), "levels": "0.001 to 0.999 in steps of 0.001",
            "inputs": {k: (v.isoformat() if isinstance(v, date) else v) for k, v in asdict(inp).items()},
@@ -189,6 +201,15 @@ def make_forecast(inp, T, npaths=PATHS, provenance=None, fc2_models=None, fc2_in
     if provenance:
         rec["provenance"] = provenance
     return rec
+
+
+def _void(err):
+    """How the saved record marks a void FC2 model (FC2 rule 2). "void": the full reason, private like the record.
+    "void_public": what the public log may say. The text of an unforeseen error can hold a path or a price, so only
+    its type goes there."""
+    kind = type(err).__name__
+    return {"void": f"no FC2 forecast: {kind}: {err}",
+            "void_public": str(err) if isinstance(err, NoClose) else f"{kind}; the saved forecast holds the reason"}
 
 
 def _versions():
@@ -219,7 +240,7 @@ def code_fingerprints(root=REPO):
         rel = p.relative_to(root).as_posix()
         if rel.startswith(("definedtarget/", "scripts/")):
             files.add(rel)
-    return {f: hashlib.sha256((root / f).read_bytes()).hexdigest() for f in sorted(files)}
+    return {f: manifest.sha256_code(root / f) for f in sorted(files)}
 
 
 def _finite_positive(**values):
@@ -271,7 +292,10 @@ def score(forecast, nav_t, nav_T, spy_t, spy_T):
 
 def load_inputs(t, root=None, fetch_vix=True):
     """Inputs for origin t from the project's tables (model row and fund state for t) and Cboe's VIX history
-    (fetched again if the saved copy predates t). Raises if any is missing; never fills a gap from another date."""
+    (fetched again if the saved copy predates t). Raises if any is missing; never fills a gap from another date.
+    The VIX comes from a file saved by the entry's deadline when one holds t. FC1 rule 3 does not name the file, so
+    without one a later file is read, and input_provenance says so: the command then refuses, unless the operator
+    decides otherwise (scripts/forecast_check.py, --late-vix)."""
     import pandas as pd
 
     from . import fetch
@@ -295,42 +319,59 @@ def load_inputs(t, root=None, fetch_vix=True):
 
 
 def _vix_closes(t, root, fetch_vix=True):
-    """(VIX close for t, the manifest record of the file it came from): index_close for the VIX."""
-    return index_close("VIX", t, root, fetch_vix)
+    """(VIX close for t, the manifest record of the file it came from), for M4: index_close with late_ok."""
+    return index_close("VIX", t, root, fetch_vix, late_ok=True)
 
 
-def index_close(name, t, root, fetch_=True):
-    """(Cboe index `name`'s close for t in index points, the manifest record of the file it came from). Prefers the
-    newest file captured by the entry's deadline, so a late run reads what an on-time run would have read (audit of
-    v0.3.0, D05); falls back to the newest file, and fetches a fresh copy once if none has t (the external capture
-    refreshes the indices weekly). The close is the CLOSE column, or the only value column of a one-column file."""
+def index_close(name, t, root, fetch_=True, now=None, late_ok=False):
+    """(Cboe index `name`'s close for t in index points, the manifest record of the file it came from).
+
+    FC2 rule 3: the close comes from the newest Cboe file that holds t and that the project saved by the deadline of
+    the entry. Cboe revises closes, so a file saved later could change a forecast that lateness must not change (FC1
+    rule 7). Such a file is never read (audit of v0.3.1, S5-3): with no copy from before the deadline, the function
+    raises NoClose. While the entry is not late yet, it first fetches a fresh copy, once.
+    late_ok=True (M4's VIX only: FC1 rule 3 does not name the file) reads or fetches a later file when no copy from
+    before the deadline holds t; the caller must look at the record's time (saved_late)."""
+    from . import external, fetch, parse
+    file, cutoff = f"{name}_History.csv", deadline_utc(t)
+    late = is_late(t, now or datetime.now(timezone.utc))
+
+    def newest(last):
+        for rec in reversed(parse.saved_versions(root, file)):
+            if last is None or rec["fetched_utc"] <= last:
+                value = _close_in(parse.read_text(root, rec), t)
+                if value is not None:
+                    return value, rec
+        return None
+
+    def look():
+        return newest(cutoff) or (newest(None) if late_ok else None)
+
+    found = look()
+    if found is None and fetch_ and (late_ok or not late):
+        fetch.capture(external.CBOE.format(name), file, "cboe", b"DATE,", root=root)
+        found = look()
+    if found is None:
+        raise NoClose(f"no {name} file saved by the deadline of the entry ({cutoff}) holds a close for {t}"
+                      if late and not late_ok else f"no saved {name} file holds a close for {t}")
+    return found
+
+
+def _close_in(text, t):
+    """The close for t in the text of a Cboe history: the CLOSE column, or the only value column of a one-column file.
+    None if there is no row for t, or if its close is blank or not positive (audit of v0.3.1, S5-6)."""
     import io
 
     import pandas as pd
+    v = pd.read_csv(io.StringIO(text))
+    col = "CLOSE" if "CLOSE" in v.columns else v.columns[-1]
+    value = dict(zip(pd.to_datetime(v["DATE"], format="%m/%d/%Y").dt.date, v[col].astype(float))).get(t)
+    return value if value is not None and math.isfinite(value) and value > 0 else None
 
-    from . import external, fetch, parse
-    file = f"{name}_History.csv"
 
-    def from_file(recs):
-        for rec in reversed(recs):
-            v = pd.read_csv(io.StringIO(parse.read_text(root, rec)))
-            col = "CLOSE" if "CLOSE" in v.columns else v.columns[-1]
-            closes_ = dict(zip(pd.to_datetime(v["DATE"], format="%m/%d/%Y").dt.date, v[col].astype(float)))
-            if t in closes_:
-                return closes_[t], rec
-        return None, None
-
-    cutoff = close_time(deadline(t)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    with parse.captured_by(cutoff):
-        value, rec = from_file(parse.saved_versions(root, file))
-    if value is None:
-        value, rec = from_file(parse.saved_versions(root, file))
-    if value is None and fetch_:
-        fetch.capture(external.CBOE.format(name), file, "cboe", b"DATE,", root=root)
-        value, rec = from_file(parse.saved_versions(root, file))
-    if value is None:
-        raise ValueError(f"no saved {name} history has a close for {t}")
-    return value, rec
+def saved_late(rec, t):
+    """Did the project save this file after the deadline of an entry about t?"""
+    return rec["fetched_utc"] > deadline_utc(t)
 
 
 def input_provenance(t, root=None):
@@ -348,7 +389,49 @@ def input_provenance(t, root=None):
                            "sha256": recs[-1].get("sha256", "")}
     _, rec = _vix_closes(t, root, fetch_vix=False)
     out["vix"] = {"name": rec["name"], "fetched_utc_date": rec["fetched_utc"][:10], "sha256": rec.get("sha256", "")}
+    if saved_late(rec, t):                                # M4 alone may use it, and only with --late-vix (S5-3)
+        out["vix"]["saved_after_deadline"] = True
     return out
+
+
+# What a forecast takes from the row of its origin in the two tables.
+TABLE_INPUTS = {"xx_model_daily.csv": ("spot", "iv_disc_0bp", "zero_rate_T", "forward", "tau", "options_per_share"),
+                "xx_state.csv": ("strike", "cash_per_share")}
+
+
+def late_tables(t, root=None):
+    """For a late run: did a file saved after the deadline of the entry change the numbers it takes from the tables?
+
+    The daily routine builds the tables from the newest files (holdings, NAV, SPY close, Treasury curve, dividends). A
+    file that the issuer or the Treasury revised after the deadline is in them. So this builds the row for t again from
+    the files saved by the deadline, as the routine does, and compares. None: every number is the same. Otherwise a
+    dictionary for the private provenance: "deadline", and "changed" {name: [in the table, by the deadline]} or
+    "missing" (why no file from before the deadline gives the row). FC1 rule 3 does not say which value counts then, so
+    this function decides nothing (scripts/forecast_check.py, --late-tables)."""
+    import pandas as pd
+
+    from .. import curves, marks
+    from . import fetch, parse, reconcile
+    root, cutoff = fetch.data_dir(root), deadline_utc(t)
+    try:
+        with parse.captured_by(cutoff):
+            holdings = parse.load_holdings(root, accounts=("XX",))
+            if holdings.empty or t not in set(holdings["as_of"]):
+                raise ValueError(f"no holdings file for {t}")
+            state = reconcile.fund_state(holdings, parse.load_fund_daily(root, "XX"))
+            state = state[state["as_of"] == t]
+            model = marks.model_daily(state, curves.load_treasury(root), marks.load_dividends(root),
+                                      marks.load_spots(root))
+    except (ValueError, KeyError, FileNotFoundError) as err:
+        return {"deadline": cutoff, "missing": f"{type(err).__name__}: {err}"}
+    changed = {}
+    for (name, columns), new in zip(TABLE_INPUTS.items(), (model.iloc[0], state.iloc[0])):
+        table = pd.read_csv(root / "tables" / name)
+        row = table[table["as_of"] == t.isoformat()].iloc[0]
+        for c in columns:
+            if not math.isclose(float(row[c]), float(new[c]), rel_tol=1e-9):
+                changed[c] = [float(row[c]), float(new[c])]
+    return {"deadline": cutoff, "changed": changed} if changed else None
 
 
 def closes(t, root=None):
@@ -487,10 +570,17 @@ def due(today, path=LOG_PATH, now=None):
 
 
 def forecast_entry(record, code=None):
-    return {"kind": "forecast", "protocol": "FC1", "origin": record["origin"], "target": record["target"],
-            "seed": record["seed"], "paths": record["paths"], "models": sorted(record["models"]),
-            "forecast_sha256": fingerprint(record),
-            "code_sha256": code or record.get("code_sha256") or code_fingerprints()}
+    """The public log entry of a saved forecast. "models" lists the models that have a forecast. A void FC2 model stands
+    in "void" instead, {model: reason}, so a reader can tell a void from an omission (audit of v0.3.1, S5-7)."""
+    models = record["models"]
+    void = {n: m.get("void_public", "the saved forecast holds the reason") for n, m in models.items() if "void" in m}
+    e = {"kind": "forecast", "protocol": "FC1", "origin": record["origin"], "target": record["target"],
+         "seed": record["seed"], "paths": record["paths"], "models": sorted(set(models) - set(void)),
+         "forecast_sha256": fingerprint(record),
+         "code_sha256": code or record.get("code_sha256") or code_fingerprints()}
+    if void:
+        e["void"] = void
+    return e
 
 
 def outcome_entry(record, pits=None, void=None, review=None):

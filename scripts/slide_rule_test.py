@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Does the "vol follows the index" slide rule change XX's life on REAL paths? (v0.3 design review)
 
-    py -I scripts\\slide_rule_test.py            From target_funds/. Inputs: data/external/spx_daily_library.csv
+    py -I scripts\\slide_rule_test.py [--data-as-of YYYY-MM-DD]      From target_funds/. Inputs: data/external/spx_daily_library.csv
                                                  (S&P 500 closes) and the captured Cboe VIX1Y history.
 
 Fixed before the first run (2026-10-17):
@@ -23,8 +23,12 @@ Corrected 2026-10-18 after an independent external audit of v0.3.0 (FINDINGS F18
 level is 0.2474 / (0.48 x 778.01), XX's cash for one call (the first run used 0.2474 / 778.01, half of XX's cash
 weight); a session at its previous high no longer counts as underwater; the VIX1Y file's fetch date moved from the
 printed output to the manifest's settings.
+Added 2026-12-25 (audit of v0.3.1; nothing above changed): the S&P 500 file comes from the data folder that
+DEFINEDTARGET_DATA names, --data-as-of reads the saved file versions of a date, and the run manifest names every data
+file read. The published output (FINDINGS F18): --data-as-of 2026-10-18.
 Prints aggregates only; research, not investment advice.
 """
+import argparse
 import io
 import math
 import sys
@@ -32,13 +36,14 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "scripts"))
 
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from definedtarget import pricing, sim  # noqa: E402
 from definedtarget.forward import fetch, parse  # noqa: E402
-from definedtarget.montecarlo import manifest  # noqa: E402
+from study_inputs import add_as_of, newest, recorded  # noqa: E402
 
 LIFE, EVERY, M_MULT, SLIDE = 815, 21, 0.77, 0.01
 # Per $1 of the start level with ONE call: the strike is 995.01 / 778.01, and the cash is XX's 0.2474 per share
@@ -47,8 +52,8 @@ K, CASH, FEE, R, Q = 1.27892, 0.2474 / (0.48 * 778.01), 0.0099, 0.0486498, 0.010
 
 
 def load():
-    spx = pd.read_csv(REPO / "data" / "external" / "spx_daily_library.csv", parse_dates=["date"])
-    rec = parse.saved_versions(None, "VIX1Y_History.csv")[-1]
+    spx = pd.read_csv(fetch.data_dir() / "external" / "spx_daily_library.csv", parse_dates=["date"])
+    rec = newest("VIX1Y_History.csv")
     v = pd.read_csv(io.StringIO(parse.read_text(None, rec)))
     v["date"] = pd.to_datetime(v["DATE"], format="%m/%d/%Y")
     df = spx.merge(v[["date", "CLOSE"]].rename(columns={"CLOSE": "vix1y"}), on="date").sort_values("date")
@@ -79,14 +84,14 @@ def life_stats(nav):
     return mdd, under, float(nav.max() / nav[0]), bool((nav >= 2 * nav[0]).any())
 
 
-def main():
-    spx_path = REPO / "data" / "external" / "spx_daily_library.csv"
-    df, fetched, vix_path = load()
-    with manifest.run("slide_rule_test", sys.argv[1:], REPO / "results" / "manifests", REPO,
-                      ("scripts/slide_rule_test.py",),
-                      inputs={"spx": spx_path, "vix1y": vix_path},
-                      settings={"life": LIFE, "every": EVERY, "m": M_MULT, "slide": SLIDE,
-                                "vix1y_fetched_utc_date": fetched}) as m:     # metadata, not output (D13)
+def main(argv):
+    ap = argparse.ArgumentParser()
+    add_as_of(ap)
+    a = ap.parse_args(argv)
+    settings = {"life": LIFE, "every": EVERY, "m": M_MULT, "slide": SLIDE}
+    with recorded("slide_rule_test", argv, a.data_as_of, ("scripts/slide_rule_test.py",), settings=settings) as m:
+        df, fetched, _ = load()
+        settings["vix1y_fetched_utc_date"] = fetched                          # metadata, not output (D13)
         report(df, fetched)
     print(f"run manifest: results/manifests/{m['path'].name}")
 
@@ -137,4 +142,4 @@ def report(df, fetched):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

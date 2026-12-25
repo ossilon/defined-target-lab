@@ -2,7 +2,8 @@
 """v0.3.1 step 4: the Heston model fitted to the VIX family and the listed December 2029 calls under the fixed holdout,
 and judged out of sample.
 
-    py -I scripts\\vol_holdout_study.py <S&P 500 daily closes CSV> [--fit-only] [--boot N]      From target_funds/.
+    py -I scripts\\vol_holdout_study.py <S&P 500 daily closes CSV> [--fit-only] [--boot N]
+                                         [--data-as-of YYYY-MM-DD]      From target_funds/.
 
 PROTOCOL (fixed 2026-10-23 and committed before any test-window number was computed; the holdout and the accuracy
 target were fixed 2026-10-21 in the private v0.3.1 brief):
@@ -58,6 +59,9 @@ benchmarks the brief named). Variant B's parameters see no test-window data.
 
 --fit-only prints stages 1 and 2 on their fit windows and nothing from the test windows. Aggregates only; the data
 stay local; research, not investment advice.
+Added 2026-12-25 (audit of v0.3.1; the protocol above is unchanged): --data-as-of reads the saved file versions of a
+date, and the run manifest names every data file read (scripts/study_inputs.py). The published
+output (FINDINGS F23): --data-as-of 2026-10-23.
 """
 import argparse
 import math
@@ -67,14 +71,15 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "scripts"))
 
 import numpy as np  # noqa: E402
 
 from definedtarget import curves, listedvols, marks  # noqa: E402
 from definedtarget.forward import parse  # noqa: E402
-from definedtarget.montecarlo import manifest  # noqa: E402
 from definedtarget.volmodel import calibrate, pricers, termstructure as ts  # noqa: E402
 from definedtarget.volmodel.heston import Heston  # noqa: E402
+from study_inputs import add_as_of, newest, recorded  # noqa: E402
 
 SEED = 20261023
 INDICES = ("VIX", "VIX3M", "VIX6M", "VIX1Y")
@@ -86,7 +91,7 @@ MIN_CONTRACTS = 5
 
 
 def load_index(name):
-    rec = parse.saved_versions(None, f"{name}_History.csv")[-1]
+    rec = newest(f"{name}_History.csv")
     out = {}
     for line in parse.read_text(None, rec).splitlines()[1:]:
         parts = line.split(",")
@@ -115,12 +120,18 @@ def model_iv(model, v, F, K, T):
     return float(pricers.implied_vols(m, F, np.array([K]), T)[0])
 
 
-def main(argv):
+def arguments(argv):
+    """The command line of steps 4 and 5 (vol_twofactor_study uses it too)."""
     ap = argparse.ArgumentParser()
     ap.add_argument("closes")
     ap.add_argument("--fit-only", action="store_true")
     ap.add_argument("--boot", type=int, default=200)
-    a = ap.parse_args(argv)
+    add_as_of(ap)
+    return ap.parse_args(argv)
+
+
+def main(argv):
+    a = arguments(argv)
 
     idx = {n: load_index(n) for n in INDICES}
     days = sorted(set.intersection(*(set(idx[n]) for n in INDICES)))
@@ -253,8 +264,9 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    with manifest.run("vol_holdout_study", sys.argv[1:], REPO / "results" / "manifests", REPO,
-                      ("scripts/vol_holdout_study.py",), seeds=[SEED]) as run:
+    args = arguments(sys.argv[1:])
+    with recorded("vol_holdout_study", sys.argv[1:], args.data_as_of, ("scripts/vol_holdout_study.py",),
+                  extra=[args.closes], seeds=[SEED]) as run:
         rc = main(sys.argv[1:])
     print(f"\nrun manifest: results/manifests/{run['path'].name}")
     sys.exit(rc)

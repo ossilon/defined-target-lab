@@ -95,6 +95,54 @@ with tempfile.TemporaryDirectory() as tmp:
     for rel in ("results/manifests/private.json", "results/manifests/prices.json", "forward/forecast_log.jsonl"):
         check(f"D12: a private forecast or price series as {rel} fails the scan", any(p.startswith(rel) for p in probs), probs)
 
+# 2d-2. Golden files (results/golden): the project's own files pass. A file with a dated series, a long list, text, another
+#       kind or another name fails. No clock time of the author's work may stand in a run manifest.
+real = sorted((ROOT / "results" / "golden").glob("*.json"))
+probs = scan_ids.scan([(f"results/golden/{p.name}", p) for p in real], handle="", url="")
+check(f"the {len(real)} golden files of the repository pass the scan", len(real) >= 4 and probs == [], probs)
+
+
+def golden_verdict(change, rel="results/golden/F99.json"):
+    """What the scan says about a small golden file after change(record) was applied to it."""
+    rec = {"finding": "F99", "kind": "golden aggregates", "study": "made_up", "output_sha256": "0" * 64,
+           "manifests": ["made_up_2026-10-23_0123456789.json"], "verdict": "PASS",
+           "tables": {"accuracy": {"constant 16.6%": [1.35, 0.68], "2009 to 2019": [0.73, 1.07]}},
+           "numbers": {"days": 54, "SE by method": [0.1, 0.2]}}
+    change(rec)
+    with tempfile.TemporaryDirectory() as folder:
+        f = Path(folder) / "golden.json"
+        f.write_text(_json.dumps(rec), encoding="utf-8")
+        return scan_ids.scan([(rel, f)], handle="", url="")
+
+
+days = [f"2026-10-{d:02d}" for d in range(1, 13)]
+check("a small golden file passes (a row label may hold years)", golden_verdict(lambda r: None) == [],
+      golden_verdict(lambda r: None))
+for why, change in (
+        ("a table with one dated row for each day", lambda r: r["tables"].update(vol={d: [16.6, 0.4] for d in days})),
+        ("one dated row alone", lambda r: r["tables"].update(vol={"2026-10-13": [16.6]})),
+        ("dates written another way", lambda r: r["tables"].update(vol={"13 Oct": [16.6], "10/14/2026": [16.7]})),
+        ("a dated name among the numbers", lambda r: r["numbers"].update({"NAV 2026-10-13": 26.51})),
+        ("dates as numbers", lambda r: r["numbers"].update({"when": [20261013, 20261014]})),
+        ("40 daily values in one list", lambda r: r["numbers"].update({"gap": [0.1 * k for k in range(40)]})),
+        ("40 numbered rows", lambda r: r["tables"].update(gap={f"close {k}": [0.1 * k] for k in range(40)})),
+        ("a list of lists", lambda r: r["numbers"].update({"gap": [[1.0, 2.0], [3.0, 4.0]]})),
+        ("text in place of a number", lambda r: r["numbers"].update({"note": "bid 71.2 ask 73.0"})),
+        ("an unknown field", lambda r: r.update(raw=[1, 2, 3])),
+        ("another kind", lambda r: r.update(kind="run manifest")),
+        ("a table that is a list of rows", lambda r: r.update(tables=[["2026-10-13", 26.51]])),
+        ("free text in a known field", lambda r: r.update(study="closes: 26.51, 26.02"))):
+    got = golden_verdict(change)
+    check(f"a golden file is refused: {why}", any(p.startswith("results/golden/F99.json") for p in got), got)
+for rel in ("results/golden/prices.json", "results/golden/F99.csv", "results/golden/sub/F99.json"):
+    check(f"another name in the folder is refused: {rel}", any("data file" in p for p in golden_verdict(lambda r: None, rel)))
+with tempfile.TemporaryDirectory() as tmp:
+    man = Path(tmp) / "m.json"
+    for stamp, ok in (("2026-12-24T23:59:59Z", True), ("2026-12-24T22:33:16Z", False), ("2026-12-24 09:05", False)):
+        man.write_text(_json.dumps({"kind": "run manifest", "settings": {"cutoff": stamp}}), encoding="utf-8")
+        got = scan_ids.scan([("results/manifests/m.json", man)], handle="", url="")
+        check(f"a run manifest with the time {stamp} {'passes' if ok else 'is refused'}", (got == []) is ok, got)
+
 # 2e. The package metadata parses as the README's `pip install .` needs (audit of v0.3.0, D20)
 import tomllib  # noqa: E402
 

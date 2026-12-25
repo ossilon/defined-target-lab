@@ -60,8 +60,12 @@ def model_at(params, v1, v2):
 
 
 def states(params, index_vols):
-    """(v1, v2) from one close's VIX, VIX3M, VIX6M and VIX1Y (decimal vols), with the frozen term structure."""
+    """(v1, v2) from one close's VIX, VIX3M, VIX6M and VIX1Y (decimal vols), with the frozen term structure. All four
+    must be there (FC2 rule 4). termstructure.states_two would go on with two (audit of v0.3.1, S5-6)."""
     p = params
+    missing = [n for n, x in zip(INDICES, index_vols, strict=True) if not (math.isfinite(x) and x > 0)]
+    if missing:
+        raise fc.NoClose(f"no usable close for {', '.join(missing)}")
     v = ts.states_two(p["kappa1"], p["theta1"], p["kappa2"], p["c2"], TENORS,
                       np.asarray(index_vols, dtype=float)[None, :], SD_INDEX)[0]
     if not np.all(np.isfinite(v)):
@@ -69,15 +73,15 @@ def states(params, index_vols):
     return float(v[0]), float(v[1])
 
 
-def index_closes(t, root=None, fetch=True):
-    """({index: close as a decimal vol}, {index: provenance}) for close t: each by forecast.index_close (the newest
-    saved Cboe file captured by the entry's deadline that has t, as FC1 rule 3 reads the VIX). Raises ValueError if
-    one is missing."""
+def index_closes(t, root=None, fetch=True, now=None):
+    """({index: close as a decimal vol}, {index: provenance}) for close t: each by forecast.index_close, from the
+    newest Cboe file that holds t and that the project saved by the entry's deadline (FC2 rule 3). A file saved later
+    is never read. Raises forecast.NoClose if one is missing: M5 and M6 are then void (FC2 rule 2)."""
     from . import fetch as fetch_
     root = fetch_.data_dir(root)
     out, recs = {}, {}
     for name in INDICES:
-        value, rec = fc.index_close(name, t, root, fetch)
+        value, rec = fc.index_close(name, t, root, fetch, now=now)
         out[name], recs[name] = value / 100.0, {"name": rec["name"], "fetched_utc_date": rec["fetched_utc"][:10],
                                                 "sha256": rec.get("sha256", "")}
     return out, recs

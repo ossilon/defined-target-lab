@@ -1,6 +1,166 @@
 # Changelog
 
-## v0.3.1 (in progress): the volatility release
+## v0.3.1 (2026-12-25): the volatility release
+
+The release adds a volatility model, two guards and a study of the first sell-off. An independent audit found errors
+in the code and in the text of five findings, and this release corrects them. No frozen rule, band or verdict changed,
+and no recorded forecast changed.
+
+### Corrected: findings F12 and F23 to F26 (2026-12-25)
+- F12: the 3-year volatility at XX's strike rises by about 0.3 points for each 10% fall, not by about 1 point. The
+  first version paired the price of an earlier trade with the closing index. This error pushed the slide up. The
+  default slide of the simulator (+1.0) stays, as an assumption for a crash.
+- F24: the error of the two-factor model grew during the test window. Its mean is 0 in the first quarter and -1.76
+  points in the last. Standard errors that allow for serial correlation are larger, and the pass over the constant is
+  well within the noise. The registered verdict stays PASS.
+- F24: the smile needs about twice the vol of variance of the indices against 2009 to 2019 only.
+- F25: M5 misses the registered accuracy target on precision at one checkpoint. The earlier version said that the
+  model met the whole target. The text now also says that M6 does not price the indices that set its state.
+- F25: P(beats SPY) now has a second value without the paths on which SPY loses about 99%.
+- F26: M5 does not react too little to a fall. The earlier version compared two different spacings. The claim of more
+  upside in rallies is gone, because most of it came from a lower NAV at the start.
+- F17, F18, F22, F23 and `docs/MODELS.md` have the related notes. The pages in `docs/learn` for the simulator and for
+  the Monte Carlo engine changed too.
+- The simulator page calls its default slide an assumption for a crash. Before, it called the slide a measurement. The
+  default value did not change.
+- The numbers from the studies did not change. Two pins of `tests/test_golden_vol.py` follow the new text of F24.
+
+### Added: a study of XX against the listed call (F27)
+- `scripts/xx_vs_listed_study.py` and `definedtarget/tracking.py` compare XX with a twin made from the listed December
+  2029 call, over 40 closes. FINDINGS F27 gives the result: in one sell-off, the mark of XX stayed near the listed
+  call.
+- The protocol is in the script, from before the first run. A second section holds the checks that came after a review.
+- The study is exploratory. It changes no band, convention or verdict. The daily rows stay in the private data folder.
+- The data cutoff of the study is now the end of the UTC day. A new run gives the same output fingerprint.
+- Tests: `test_tracking`.
+
+### Added: two guards in the daily routine, and a closure plan
+- `forward/quotewatch.py`: a guard on the listed-option captures (the Dec-2029 calls and the three-expiry strike
+  grid). It judges each session on the reading that the verdict script counts, and by the strikes that each open
+  hypothesis needs. The message gives the cause, the last good close and the hypotheses. The causes are: symbols
+  unknown to the service, zero quotes, a frozen feed, missing strikes, a late capture, an unreadable file or no
+  capture.
+- One bad session gives a note. The second in a row gives a STOP. While the outage lasts, the STOP comes back each
+  Monday and the other days give a note. Both captures share one message. The guard is silent on a holiday and for an
+  early close alone. It is also silent for a capture with fewer than five sessions, and after the last test date of a
+  capture.
+- `forward/closurewatch.py`: a watch on the SEC filings of the fund's trust. It reads the filing list each day and at
+  most eight documents a day, the yearly prospectus updates last. A filing that names XX gives a STOP with its link. A
+  new filing that announces the closure of other funds gives one STOP that says XX is not named.
+- If the watch cannot read a new filing, a STOP on that day gives the link. While anything stays unread, the daily note
+  says so, and at most once a week a STOP asks for a check by hand. The client keeps the project's generic name.
+- `docs/CLOSURE.md`: what the lab does if XX closes, rolls or reverse-splits. It applies the frozen rules (P1 "Void
+  events" and FC1 rule 8) and changes none. It names one open task: the forecast log cannot yet record a void month that
+  has no forecast. Tests compare the page with the verdict script and with the forecast log.
+- `forward/routine.py`: the order of the STOPs is now fixed. SEC news that may be about XX comes first, then the fund
+  and its data, then the other guard messages. A guard that crashes gives a STOP and does not stop the daily log. The
+  notes now also come back on a day without a priced close.
+- Tests: `test_quotewatch.py` and `test_closurewatch.py` use fake answers and made-up captures.
+  They check the thresholds on both sides. They also run 60 days in which SEC refuses 23 documents.
+- Not tested: a download of a real SEC document, and the closure patterns on the raw text of a real closure notice.
+
+### Fixed: the monthly forecast and the option captures
+- FC2 rule 3: M5 and M6 now read only index files that the project saved by the deadline of the entry. A late run no
+  longer uses or downloads a later file. If no such file holds the close, M5 and M6 are void and M1-M4 stay.
+- If only a later file holds the VIX close, `scripts/forecast_check.py` stops and records nothing. The option
+  `--late-vix` accepts that file for M4. The saved forecast then shows that the file came after the deadline.
+- A late run now also examines the holdings, the NAV, the Treasury curve, the dividends and SPY. It compares the
+  tables with the files that the project saved by the deadline. If a number differs, the command stops and records
+  nothing. The option
+  `--late-tables` accepts the numbers in the tables. The saved forecast then shows both values. FC1 rule 3 does not say
+  which value counts.
+- The daily capture now downloads the VIX, VIX3M and VIX6M on every run while a forecast entry is open. Before, a weekly
+  copy could miss the deadline.
+- FC2 rule 2: a failure of any kind in M5 or M6 makes that model void. It does not stop M1-M4.
+- A blank or zero index close is now a missing close. M5 and M6 need all four closes.
+- The public forecast log now shows a void FC2 model with the reason. The entry lists only the models that have a
+  forecast.
+- The command saves a forecast under its final name only when the file is complete. If a file is not complete, the
+  command tells you what to do.
+- `cloud_import` refuses an unusable reply and continues with the subsequent replies. An empty price for the S&P 500
+  or SPY does not stop the import.
+- If another program locks an option table, the next import adds the missing rows from the raw replies. It adds each row
+  one time.
+- `scripts/import_captures.py` shows how many option quotes it filed. It gives a warning if the newest close has no
+  quote. Its exit code is 1 if it refused a reply.
+- The two recorded forecasts stay the same, bit for bit. A new run on the same input files gives the same numbers for
+  all six models.
+- Tests: `test_fc2` calculates the four indices from the closed form at the tenors in the text of rule 4.
+  `test_forecast` uses index files with known save times. `test_strips` and `test_listed` examine the bid and ask
+  columns and zero bids. For each of 36 planted bugs, a test fails.
+
+### Added: tests for the errors that the volatility tests did not see
+- `tests/test_vol_errors.py` checks the standard errors, the correlations and the RMSE of the three smile fits. It
+  uses direct derivatives and an independent pricer. It also compares the daily variance on a noisy day with a
+  numerical search.
+- `tests/test_vol_properties.py` checks random models with one factor and with two factors. Prices are finite. They rise
+  with the forward and with each variance. They scale with the forward and the strike.
+- `tests/test_vol_studies.py` reads the holdout dates from the text of the protocol and compares them with the code.
+- `tests/test_vol_twofactor.py` measures the price table near the money at low variance.
+- Each test failed when we put the related error into a copy of the code.
+
+### Added: golden files for F23 to F27 and for the numbers of the audit
+- `results/golden/` holds the aggregates of F23 to F27. `scripts/golden_vol.py` cuts them out of the saved output of
+  each study. It refuses an output that no run manifest describes.
+- `results/golden/audit_v031.json` holds the numbers that the audit added to F12 and F24 to F26. The same script cuts
+  them out of the private audit report.
+- `tests/test_golden_vol.py` compares the numbers in FINDINGS.md, README.md and `docs/MODELS.md` with these files. It
+  also changes each golden number and checks that the comparison then fails.
+- The publish scan accepts a golden file only if it has the known keys, short lists and no date in a key. It also
+  refuses a run manifest that holds a clock time.
+
+### Added: a check of the standard errors for days that are not independent
+- `scripts/serial_errors.py` holds the estimator (Newey and West) that F12, F24 and F26 use. It makes series with a
+  known truth and counts how often an interval holds it.
+- The errors are too small for these samples. With the correlation of the daily errors in F24, an interval holds the
+  truth 52% of the time, not 95%. F12, F24 and F26 now say so.
+- Tests: `test_serial_errors`.
+
+### Added: data versions by date for the study scripts
+- The study scripts have a new option, `--data-as-of YYYY-MM-DD`. With it, a study reads the file versions that
+  existed on that date.
+- The run manifest of a study now names each data file that the study read, with its SHA-256.
+- New runs of F18, F23, F24, F26 and the parameter script on the October data give the output fingerprints of the first
+  runs. The short run of F25 gives the published rows.
+- `scripts/xx_dynamics_study.py` has a short mode, `--skip-identities`.
+- `scripts/m5_parameters.py` never changes an existing file of frozen parameters.
+
+### Added: `tests/run_tests.py --jobs N`
+- The option runs the test files in N processes at the same time. The run still ends with one failure count and the
+  correct exit code. A process that stops early counts as a failure.
+- The default run now stops with an error if no test file matches the name. A test file that calls `sys.exit` counts as
+  a failure. Before, both cases could end with no failure.
+- Tests: `test_run_tests`.
+
+### Changed: code fingerprints do not depend on line endings
+- New run manifests fingerprint source files with LF line endings. A Windows copy with CRLF line endings gives the same
+  fingerprints. The old manifests hold LF fingerprints, so they stay comparable.
+- New entries of the forecast log use the same rule. `.gitattributes` now keeps LF line endings in Python files and
+  keeps the forecast log as it is.
+
+### Fixed: the stated accuracy of the two-factor price table
+- The text of `pricetable.build_two` gave one accuracy for all states. Near the money at low variance the error is
+  larger. It is 3.2e-4 of the forward at 10 days, 2.9e-4 at 31 days and 1.4e-6 at 1 year. Farther than 0.05 from the
+  money it is at most 6.7e-6.
+- The tables did not change, so no recorded forecast moves.
+
+### Audited: the tests
+- The independent audit put 28 errors into copies of the code. The tests of that time found 17 of them. The new tests
+  above cover the gaps that the other 11 showed.
+
+### Known limits
+- The captures of the listed options have no quotes for the closes from 2026-12-22 to 2026-12-24. The open hypotheses
+  H13, H17, H19, H20 and H21 need these quotes.
+- The checks of the audit in F12 and F23 to F26 use private data, and the repository does not hold their scripts. It
+  holds the estimator of the errors and the numbers.
+- Some numbers have no golden file. Examples are the numbers that the audit added to F23, the ranges of eta by period
+  in F24 and the two identities of F25. That run of F25 takes about four hours. `tests/test_golden_vol.py` lists them
+  all.
+- The first run manifests of the volatility studies named no input files. The new ones do.
+- The version number changed after the runs of 2026-12-25, except the runs of F27 and `serial_errors.py`. So the
+  manifests of the other runs name a different `definedtarget/__init__.py`. The manifests of F25 and F26 also name an
+  earlier `forecast.py`, and that of F26 an earlier `fc2.py`. These later changes do not touch the calculations of the
+  studies.
 
 ### Frozen (2026-10-23): protocol FC2
 - FC2 adds two models, M5 and M6, to the monthly forecast check from its first origin (2026-10-30). Both use the
@@ -67,8 +227,9 @@
   one QE step and one martingale correction each.
 - `stochvol` now uses one QE step function for one and two factors. The one-factor outputs stay the same, bit for bit.
 - `tests/test_vol_twofactor.py` holds the judges.
-- `scripts/vol_twofactor_study.py` holds the protocol. Its commit came before any test-window number. FINDINGS F24
-  gives the result: the model passes the accuracy target, and its slow factor does not revert.
+- `scripts/vol_twofactor_study.py` holds the protocol. Its commit came before any two-factor number from a test
+  window. The one-factor results of F23 on the same test days were already known. FINDINGS F24 gives the result: the
+  model passes the accuracy target, and its slow factor does not revert.
 - After a code review, a boundary fit's own parameters are a valid start, and `vol_of_variance` gives NaN for a
   factor with nothing to measure. `simulate_two_model` refuses a model that is not a `DoubleHeston`. The study also
   prints a check added after the run: the paired difference against the constant, with weekly-block errors.

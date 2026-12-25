@@ -1,0 +1,81 @@
+{
+ "argv": [],
+ "code": {
+  "definedtarget/__init__.py": "ffe838363bd1dd0c05bb70c3d00b702acd160a2c74b4bbba74307d598e0a5924",
+  "definedtarget/calendar.py": "326c930f3599c0f5d6b5b71aa85cda2d29f509506e4a0dc62f26651169d0a8ef",
+  "definedtarget/curves.py": "fbceb7bfeffbecbbc566b6322df3f76fe1c4c4ce26b0a4664e24bb62dd1613f4",
+  "definedtarget/dividends.py": "4304145c44e1b60c8c519d723d7093474ca60f90478af5dd0643bca785788fec",
+  "definedtarget/forward/__init__.py": "d4ceb70576e51c3247661d9a9b45147e3ead31fbe660874d6e957de2c7ba1b07",
+  "definedtarget/forward/fetch.py": "cab688f2ef3fbb4d26cccf99ddf3cada5846dbd53cafa17a309f0e2396892aef",
+  "definedtarget/forward/listed.py": "050769f5d8638e0e48b4a7e1fc6c7f67ad8b982e9b5ae77f7a2c477a6c4b90ed",
+  "definedtarget/forward/parse.py": "f641fc3a763e1dbf5befb190d4cee03babedf06cbceaf7598e3aebc5f4777d27",
+  "definedtarget/forward/reconcile.py": "72ae6855946681e81b4706e3fa93e319bbe8f94b5a707a5411072ed51afe5fe0",
+  "definedtarget/forward/strips.py": "1ab6bbb72021ec02a6a472261e8325115da6fdc8a2aedadd2e43870550cdcb42",
+  "definedtarget/marks.py": "78c43ee602320de1fdc783bafb6077cb00b838a351d4a7559604d1cede85c012",
+  "definedtarget/montecarlo/__init__.py": "1071aaadf944453a4820991835c86577f83918dc2b146c375e85ef5e8adcd339",
+  "definedtarget/montecarlo/manifest.py": "c555004d58b9bd446b0f5bcefce03a14ab3ce442475a51d1dd0937b2cf3c6053",
+  "definedtarget/montecarlo/rng.py": "fcce8bb63e35a00ad7c7b36fddf3a7e347963c603d0f4c8147b32a718a251ebc",
+  "definedtarget/pricing.py": "13854e1285404bc4730f66cc5a9c92aeb4c3bde3270aacc87f7cb4cd759779d4",
+  "definedtarget/tracking.py": "d0ff672ba0276f83834cfb6c31c3c75d15b16b5fffb913eea64bfd9e72022fc2",
+  "definedtarget/valuation.py": "3d316c86b43504c0081c02c4ac67820c847d5eb5538584297c48131c58a9110e",
+  "scripts/xx_vs_listed_study.py": "e848578e850c5013ae8c310eba8bf2ecfe1676a2387fded91ecb16d3e0b5f900"
+ },
+ "date_utc": "2026-12-25",
+ "deterministic": true,
+ "inputs": {},
+ "kind": "run manifest",
+ "name": "xx_vs_listed_study",
+ "output": {
+  "lines": 172,
+  "sha256": "2772cd6cf795ec2fd24cca445e1ddebba33c3c3d1927c5d6f2902d6799a46d7b"
+ },
+ "seconds": 3.4,
+ "seeds": [],
+ "settings": {
+  "after_the_look_sha256": "df902294a334d2378135728c3de6b50e1d1957dda319b2e007f1073ceab022ff",
+  "cutoff": "2026-12-24T23:59:59Z",
+  "inputs": {
+   "SPY bars after the close": {
+    "files": 1,
+    "sha256": "6544fb19418564fcbae6656cb1cdffc0d9f951d7098d7e9adf3411953eecef13"
+   },
+   "fund history": {
+    "files": 1,
+    "sha256": "3c2d944f9722f649d90c726a4c3fd00e33c8713e002642af3ab7292814f06330"
+   },
+   "hand-kept closes and dividends": {
+    "files": 2,
+    "sha256": "9edb0ba28b7330ceeaccba699f04cabfc84ab234744561cab9b2ef31d36b5c0f"
+   },
+   "holdings": {
+    "files": 58,
+    "sha256": "15dab84349b4cd57e32baa275aec12365c780ff36f41e16cf6c13139aa102e16"
+   },
+   "listed replies": {
+    "files": 106,
+    "sha256": "2be0dd6647c1dfe8a9bbfa20182da8f81895dd9f8a8d537aee01b44f2514b2ef"
+   },
+   "reference closes": {
+    "files": 79,
+    "sha256": "c6f1278156942723fad2741f56a0a56135b9e5a734d10583743875385ce8ec1f"
+   },
+   "spread feed": {
+    "files": 135,
+    "sha256": "ca448ea2fcb2bad63487b378142e59fc261fe691d20411946515a1e55f5e11dc"
+   },
+   "treasury curves": {
+    "files": 43,
+    "sha256": "b03ad06f3eb6b4e247b0543ee350f47b2c2da08677c8bb835148c3bb3b574f50"
+   }
+  },
+  "protocol_sha256": "2a500f1856a3524ec6d8c2557ff17ac5c2fff69dad14f8519704118db73ca36c"
+ },
+ "versions": {
+  "numba": "0.68.0",
+  "numpy": "2.5.3",
+  "pandas": "3.0.6",
+  "python": "3.13.15",
+  "scipy": "1.18.1",
+  "system": "Windows"
+ }
+}

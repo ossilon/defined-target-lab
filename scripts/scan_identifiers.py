@@ -11,7 +11,8 @@ It checks every file that git would publish (everything .gitignore does not excl
    CITATION.cff, so this code never names them;
 2. generic leaks: Windows/Unix home-directory paths, email addresses, things that look like API keys or tokens,
    plus British spellings (the public style rule is plain American English);
-3. data files that must never be published (CSV/JSON/JSONL/XLS/PDF/Parquet outside the fund specs and docs), image
+3. data files that must never be published (CSV/JSON/JSONL/XLS/PDF/Parquet outside the fund specs and docs). The
+   run manifests, the golden files and two logs pass, but only with the shape that the project's tools write; image
    files outside docs/img/ (a screenshot can carry licensed data), and text files with 5 or more dated numeric rows
    (a daily series pasted into a document).
 
@@ -49,6 +50,21 @@ ALLOWED_IMAGE_DIRS = ("docs/img/",)
 ALLOWED_DATA_FILES = {"forward/predictions.jsonl", "forward/forecast_log.jsonl"}
 # Run manifests (montecarlo.manifest): fingerprints, settings and versions, no data; contents scanned too.
 ALLOWED_MANIFEST_DIR = "results/manifests/"
+# Golden files (scripts/golden_vol.py): the published aggregates of the findings. Only these file names pass, each with
+# its own kind, and golden_problems() refuses a file that could hold a daily series.
+GOLDEN_NAME = {re.compile(r"results/golden/F\d{1,3}\.json"): "golden aggregates",
+               re.compile(r"results/golden/audit_v\d{3}\.json"): "audit aggregates"}
+GOLDEN_KEYS = {"golden aggregates": {"finding", "kind", "manifests", "numbers", "output_sha256", "study", "tables",
+                                     "verdict"},
+               "audit aggregates": {"kind", "numbers", "source_sha256", "tables"}}
+GOLDEN_ROWS, GOLDEN_IN_ROW, GOLDEN_NAMES = 20, 12, 60     # most rows in a table, numbers in a row, named numbers
+_MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+DATE = re.compile(r"(?<!\d)(?:19|20)\d\d([-/. _]?)(?:0[1-9]|1[0-2])\1(?:0[1-9]|[12]\d|3[01])(?!\d)"      # 2026-10-13
+                  r"|(?<!\d)\d{1,2}[-/.]\d{1,2}[-/.](?:19|20)?\d\d(?!\d)"                               # 10/13/2026
+                  r"|(?<!\d)(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!\d)"                             # 10-13
+                  rf"|\b{_MONTH}\.? \d{{1,2}}\b(?!\d)|\b\d{{1,2}}[ -]{_MONTH}\b", re.IGNORECASE)         # Oct 13, 13 Oct
+# A clock time in a run manifest shows when the author worked. Only the end or the start of a day may stand there.
+CLOCK = re.compile(r"\d\d\d\d-\d\d-\d\d[T ](?!23:59:59|00:00:00)\d\d:\d\d")
 # The allowed JSON must have the shape these tools write, so a private forecast or a pasted price series cannot pass
 # as a manifest or a log line (audit of v0.3.0, D12).
 MANIFEST_KEYS = {"kind", "name", "argv", "seeds", "settings", "deterministic", "inputs", "code", "date_utc", "seconds",
@@ -56,6 +72,53 @@ MANIFEST_KEYS = {"kind", "name", "argv", "seeds", "settings", "deterministic", "
 FORECAST_LOG_KEYS = {"kind", "protocol", "origin", "target", "seed", "paths", "models", "forecast_sha256",
                      "code_sha256", "pit", "void", "events_review", "outcomes", "voids", "summary",
                      "recorded_utc_date", "late", "prev_hash", "row_hash"}
+
+
+def golden_kind(rel):
+    """The kind a golden file with this name must have, or None if the name is not allowed."""
+    return next((kind for rx, kind in GOLDEN_NAME.items() if rx.fullmatch(rel)), None)
+
+
+def golden_problems(rel, rec):
+    """Why this golden file must not be published: another kind, unknown keys, text, a date, or a list or table long
+    enough to be a series. Its numbers are in "tables" {table: {row: [numbers]}} and "numbers" {name: number or list}."""
+    kind = golden_kind(rel)
+    if not isinstance(rec, dict) or rec.get("kind") != kind or set(rec) - GOLDEN_KEYS[kind]:
+        return [f"{rel}: not a golden file ({kind}): unexpected kind or fields"]
+    tables, named = rec.get("tables"), rec.get("numbers")
+    if not isinstance(tables, dict) or not isinstance(named, dict) or not all(isinstance(t, dict) for t in tables.values()):
+        return [f"{rel}: 'tables' or 'numbers' does not have the shape of a golden file"]
+    out = []
+
+    def value(where, v):
+        for x in v if isinstance(v, list) else [v]:
+            if type(x) not in (int, float) or x != x or abs(x) == float("inf"):
+                out.append(f"{rel}: {where} holds something that is not a number")
+            elif DATE.search(f"{x:.0f}") and float(x).is_integer():
+                out.append(f"{rel}: {where} holds a number that reads as a date")
+        if isinstance(v, list) and len(v) > GOLDEN_IN_ROW:
+            out.append(f"{rel}: {where} holds {len(v)} numbers; at most {GOLDEN_IN_ROW}, a longer list can be a series")
+
+    for table, body in tables.items():
+        if len(body) > GOLDEN_ROWS:
+            out.append(f"{rel}: the table {table!r} has {len(body)} rows; at most {GOLDEN_ROWS}")
+        for row, v in body.items():
+            value(f"{table} / {row}", v)
+    if len(named) > GOLDEN_NAMES:
+        out.append(f"{rel}: {len(named)} named numbers; at most {GOLDEN_NAMES}")
+    for name, v in named.items():
+        value(name, v)
+    out += [f"{rel}: the key {k!r} holds a date; a golden file holds aggregates only"
+            for k in (*tables, *named, *(r for t in tables.values() for r in t)) if DATE.search(k)]
+    fixed = {"finding": r"F\d{1,3}", "study": r"\w+", "verdict": r"PASS|MISS", "output_sha256": r"[0-9a-f]{64}",
+             "source_sha256": r"[0-9a-f]{64}"}
+    out += [f"{rel}: {k} is not what the tool writes" for k, rx in fixed.items()
+            if k in rec and not (isinstance(rec[k], str) and re.fullmatch(rx, rec[k]))]
+    names = rec.get("manifests", [])
+    if not (isinstance(names, list) and all(isinstance(n, str) and re.fullmatch(r"\w+_\d{4}-\d\d-\d\d_[0-9a-f]{10}\.json", n)
+                                            for n in names)):
+        out.append(f"{rel}: 'manifests' is not a list of run manifest names")
+    return out
 
 
 def json_shape_problems(rel, text):
@@ -73,6 +136,10 @@ def json_shape_problems(rel, text):
         rec = json.loads(text)
     except ValueError:
         return [f"{rel}: not valid JSON"]
+    if golden_kind(rel):
+        return golden_problems(rel, rec)
+    if CLOCK.search(text):
+        return [f"{rel}: a clock time ({CLOCK.search(text).group(0)}); publish the date or the end of the day only"]
     ok = (isinstance(rec, dict) and rec.get("kind") == "run manifest" and not set(rec) - MANIFEST_KEYS
           and all(isinstance(v, dict) and set(v) <= {"file", "bytes", "sha256"} for v in rec.get("inputs", {}).values()))
     return [] if ok else [f"{rel}: not a run manifest (unexpected kind or fields)"]
@@ -223,7 +290,8 @@ def scan(files=None, personal=(), handle=None, url=None):
             if rx.search(rel):
                 problems.append(f"{rel}: personal term /{rx.pattern}/ in the file name")
         suffix = path.suffix.lower()
-        allowed_file = rel in ALLOWED_DATA_FILES or (rel.startswith(ALLOWED_MANIFEST_DIR) and suffix == ".json")
+        allowed_file = rel in ALLOWED_DATA_FILES or golden_kind(rel) or (
+            rel.startswith(ALLOWED_MANIFEST_DIR) and suffix == ".json")
         if suffix in DATA_SUFFIXES and not rel.startswith(ALLOWED_DATA_DIRS) and not allowed_file:
             problems.append(f"{rel}: data file; git would publish it")
             continue

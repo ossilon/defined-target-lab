@@ -105,7 +105,7 @@
       S.fund === "SPEC" ? "defined-target ETF simulator" : "S&P 500 Target 10,000 2030 ETF simulator");
     Array.prototype.forEach.call(document.querySelectorAll(".ix"), function (e) { e.textContent = name; });
     Array.prototype.forEach.call(document.querySelectorAll(".sponly"), function (e) { e.classList.toggle("greyed", !sp); });
-    $("slideNote").textContent = sp ? "[MEASURED 2024-26 // FINDINGS F12]" : "[S&P 500 ONLY // SET YOUR OWN]";
+    $("slideNote").textContent = sp ? "[ASSUMPTION FOR A CRASH // FINDINGS F12]" : "[S&P 500 ONLY // SET YOUR OWN]";
   }
   // Swap the index name into text this render just built. Runs exactly once per build (audit B10b: running it on
   // text built earlier turned "S&P 100" into "S&P 100 100 ..."), so names that contain "S&P" are safe.

@@ -22,10 +22,12 @@ a link for its close.
 
 1. **Summary**: max loss, the S&P break-even on the target date and the growth per year it needs, the chance the
    options expire worthless and of any profit, today's leverage, and one day's cost split into time decay and carry.
-2. **Volatility**: a shift for every cell, CRASH +3 / +6 / +10 and CRUSH -3 presets, and "vol follows the S&P": the
-   volatility rises by the slide for each 10% the S&P sits below today. The default slide, +1 point per 10% fall, was
-   measured on the listed S&P 500 Dec-2029 10,000 call (FINDINGS F12). One-year volatility (VIX1Y) moves about +4.6.
-   For scale, in the April 2025 sell-off the 3-year volatility at this strike rose about 2.3 points.
+2. **Volatility**: a shift for every cell, CRASH +3 / +6 / +10 and CRUSH -3 presets, and "vol follows the S&P". With
+   that switch, the volatility rises by the slide for each 10% the S&P sits below today. The default slide, +1 point
+   per 10% fall, is an assumption for a crash. It is not a measured average. On the listed S&P 500 Dec-2029 10,000
+   call, the slide between trades is about +0.3 (FINDINGS F12, corrected 2026-12-25). One-year volatility (VIX1Y)
+   moves about +4.6. For scale, from 2025-03-07 to 2025-04-07 the S&P fell 12.7%, and the volatility at this strike
+   rose from 14.4% to 15.7%.
 3. **The grid**: rows are S&P levels, columns are dates, and each cell shows P/L, P/L %, value or leverage. Hover or
    tap a cell for all of them. The last column is the chance the S&P finishes above that row's level. GRAPH draws
    the value against the S&P on four dates.

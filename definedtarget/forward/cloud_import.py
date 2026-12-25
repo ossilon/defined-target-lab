@@ -9,10 +9,10 @@ The cloud routines write into the capture repository:
 `import_files` copies every file the cloud saved into the local data root and appends its manifest record (marked
 "via": "cloud"); `import_quotes` files each reply through `listed.store`, with the read time from its file name, so
 protocol P2's window check is the same one used locally. Both are safe to run again: nothing is copied twice and
-nothing local is overwritten.
+nothing local is overwritten. A reply that cannot be read is refused on its own, and a reply whose table could not be
+written is filed by the next import; the others go on.
 """
 import hashlib
-import json
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -85,13 +85,22 @@ def import_files(capture_repo, root=None):
 
 
 def _import_replies(folder, store, root):
+    """[store() summary of each reply filed now, or {"file", "refused": why}]. One bad file never stops the later ones
+    (audit of v0.3.1, S5-4)."""
     out = []
     for path in sorted(folder.glob("*.json")):
         try:
             read_utc = datetime.strptime(path.stem, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
             s = store(path.read_text(encoding="utf-8"), read_utc, root=root)
-        except (ValueError, json.JSONDecodeError) as err:     # a bad name or a bad reply: refuse that file only
+        except ValueError as err:                              # a bad name, or a reply that is no reply
             out.append({"file": path.name, "refused": str(err)})
+            continue
+        except (KeyError, TypeError, AttributeError) as err:   # a reply with a shape no capture has had
+            out.append({"file": path.name, "refused": f"unexpected content ({type(err).__name__}: {err})"})
+            continue
+        except OSError as err:                                 # the table is open in another program, the disk is full
+            out.append({"file": path.name, "refused": f"not filed ({type(err).__name__}: {err.strerror}); close the "
+                                                      "tables and import again"})
             continue
         if s["new"]:
             out.append(s)

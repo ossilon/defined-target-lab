@@ -1,0 +1,57 @@
+{
+ "argv": [
+  "--data-as-of",
+  "2026-10-18"
+ ],
+ "code": {
+  "definedtarget/__init__.py": "2c426c070e22a09e2a7bb68eae6e89c9093fb2f457b0cb418973946927c2e069",
+  "definedtarget/forward/__init__.py": "d4ceb70576e51c3247661d9a9b45147e3ead31fbe660874d6e957de2c7ba1b07",
+  "definedtarget/forward/fetch.py": "cab688f2ef3fbb4d26cccf99ddf3cada5846dbd53cafa17a309f0e2396892aef",
+  "definedtarget/forward/parse.py": "f641fc3a763e1dbf5befb190d4cee03babedf06cbceaf7598e3aebc5f4777d27",
+  "definedtarget/montecarlo/__init__.py": "1071aaadf944453a4820991835c86577f83918dc2b146c375e85ef5e8adcd339",
+  "definedtarget/montecarlo/manifest.py": "c555004d58b9bd446b0f5bcefce03a14ab3ce442475a51d1dd0937b2cf3c6053",
+  "definedtarget/montecarlo/rng.py": "fcce8bb63e35a00ad7c7b36fddf3a7e347963c603d0f4c8147b32a718a251ebc",
+  "definedtarget/pricing.py": "13854e1285404bc4730f66cc5a9c92aeb4c3bde3270aacc87f7cb4cd759779d4",
+  "definedtarget/sim.py": "27e77a0b5fa23bbeca5c164219c44f22876b4a278fd8b22138b4e32f4c1c7a74",
+  "scripts/slide_rule_test.py": "e7618fce4c708d0d337f0ec25024524c64bc4dba551546e9195b1384bd7e6bb5",
+  "scripts/study_inputs.py": "d35947b6016e045242593d557a8a5d43a8c4d0c504f297611b676f556d9c8d13"
+ },
+ "date_utc": "2026-12-25",
+ "deterministic": true,
+ "inputs": {
+  "external/spx_daily_library.csv": {
+   "bytes": 408692,
+   "file": "spx_daily_library.csv",
+   "sha256": "4450e969c82aece0897bc026553508a439338e00cd73be834dd8cc96c5e7c0f7"
+  },
+  "raw/cboe/2026-10-14/VIX1Y_History.csv": {
+   "bytes": 253495,
+   "file": "VIX1Y_History.csv",
+   "sha256": "5ef04e990f401099861011873e087ccc9d495185caf0b3708b745b226d4d44b9"
+  }
+ },
+ "kind": "run manifest",
+ "name": "slide_rule_test",
+ "output": {
+  "lines": 15,
+  "sha256": "ae894b5f0de126d34187e8823f06f1fe11e42860ad8a428f20ded672eaacc3c8"
+ },
+ "seconds": 2.4,
+ "seeds": [],
+ "settings": {
+  "data_as_of": "2026-10-18",
+  "every": 21,
+  "life": 815,
+  "m": 0.77,
+  "slide": 0.01,
+  "vix1y_fetched_utc_date": "2026-10-14"
+ },
+ "versions": {
+  "numba": "0.68.0",
+  "numpy": "2.5.3",
+  "pandas": "3.0.6",
+  "python": "3.13.15",
+  "scipy": "1.18.1",
+  "system": "Windows"
+ }
+}

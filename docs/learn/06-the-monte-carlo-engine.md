@@ -127,6 +127,8 @@ shows which one forecasts XX better. Neither replaces the other because of the r
   right.
 - Few separate 3-year spans exist in any history (about 23 since 1950), so history-based results carry wide
   uncertainty that no path count removes.
-- Volatility in the XX layer follows a rule (constant, or the slide rule); a fitted volatility model comes in v0.3.1.
+- Volatility in the XX layer of this engine follows a rule (constant, or the slide rule). Since v0.3.1 a fitted
+  volatility model is in a separate module, `definedtarget/xxdynamics.py`. FINDINGS F25 gives its results, and F24 its
+  errors.
 
 Back to [1. What a call option is](01-what-is-a-call.md).

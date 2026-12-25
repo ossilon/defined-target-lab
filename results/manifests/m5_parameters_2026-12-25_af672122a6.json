@@ -1,0 +1,176 @@
+{
+ "argv": [
+  "SP_SPX_daily.csv",
+  "--data-as-of",
+  "2026-10-23"
+ ],
+ "code": {
+  "definedtarget/__init__.py": "2c426c070e22a09e2a7bb68eae6e89c9093fb2f457b0cb418973946927c2e069",
+  "definedtarget/calendar.py": "326c930f3599c0f5d6b5b71aa85cda2d29f509506e4a0dc62f26651169d0a8ef",
+  "definedtarget/curves.py": "fbceb7bfeffbecbbc566b6322df3f76fe1c4c4ce26b0a4664e24bb62dd1613f4",
+  "definedtarget/dividends.py": "4304145c44e1b60c8c519d723d7093474ca60f90478af5dd0643bca785788fec",
+  "definedtarget/forward/__init__.py": "d4ceb70576e51c3247661d9a9b45147e3ead31fbe660874d6e957de2c7ba1b07",
+  "definedtarget/forward/fetch.py": "cab688f2ef3fbb4d26cccf99ddf3cada5846dbd53cafa17a309f0e2396892aef",
+  "definedtarget/forward/parse.py": "f641fc3a763e1dbf5befb190d4cee03babedf06cbceaf7598e3aebc5f4777d27",
+  "definedtarget/listedvols.py": "a2e4abe19ed19c8004ba9751674d05de002838a62f483ab22d31be2b84501bfc",
+  "definedtarget/marks.py": "78c43ee602320de1fdc783bafb6077cb00b838a351d4a7559604d1cede85c012",
+  "definedtarget/montecarlo/__init__.py": "1071aaadf944453a4820991835c86577f83918dc2b146c375e85ef5e8adcd339",
+  "definedtarget/montecarlo/manifest.py": "c555004d58b9bd446b0f5bcefce03a14ab3ce442475a51d1dd0937b2cf3c6053",
+  "definedtarget/montecarlo/rng.py": "fcce8bb63e35a00ad7c7b36fddf3a7e347963c603d0f4c8147b32a718a251ebc",
+  "definedtarget/pricing.py": "13854e1285404bc4730f66cc5a9c92aeb4c3bde3270aacc87f7cb4cd759779d4",
+  "definedtarget/valuation.py": "3d316c86b43504c0081c02c4ac67820c847d5eb5538584297c48131c58a9110e",
+  "definedtarget/volmodel/__init__.py": "93f65494e6ea689bda27823726a343ec4ceec01aa62025476611f5079b033df7",
+  "definedtarget/volmodel/black.py": "5e955bac679cbfb1e239d47d01dbb855b0e550bbb91a27a7b4299dd2e54dc593",
+  "definedtarget/volmodel/calibrate.py": "e8c19e43a09a9f506d0095fe2930015a92f1218f1291e7e5f2ccaf491052df10",
+  "definedtarget/volmodel/heston.py": "fa085e315f89be9df7a52535968de078428f075eaede14f4bc8ff4c232198673",
+  "definedtarget/volmodel/pricers.py": "1ecea9fde30303ed9ec54390a38d023545bb1087ea19b98977f3e58b9529e414",
+  "definedtarget/volmodel/termstructure.py": "0e5e0f48010513455e7a232d5ede1184f72acd4385e2a38792dc6821282ec85b",
+  "scripts/m5_parameters.py": "c3f5a6b91b195bac7c62c49b02d3bedf7f348efcb9444bbb29e3f086f8a17922",
+  "scripts/study_inputs.py": "d35947b6016e045242593d557a8a5d43a8c4d0c504f297611b676f556d9c8d13",
+  "scripts/vol_holdout_study.py": "e603be184c5fe705599ad3f33c75a21635f2eca50effd9dd7d808690dff72220",
+  "scripts/vol_twofactor_study.py": "fa885e75d7f6aaeeb16713615c92eb5ae1d4b797ddf583141ef0e29a6d201fa2"
+ },
+ "date_utc": "2026-12-25",
+ "deterministic": true,
+ "inputs": {
+  "SP_SPX_daily.csv": {
+   "bytes": 1427795,
+   "file": "SP_SPX_daily.csv",
+   "sha256": "e8009c3203be35bb3d31edeb3d7d10817b5788c230578e04e539c12a2e1d7a9f"
+  },
+  "external/listed_bars/SPX291221C10200_daily.json": {
+   "bytes": 699,
+   "file": "SPX291221C10200_daily.json",
+   "sha256": "ddc70a15460e7851bd39f8ebd5600b6132a2c9989729601d9e0dd625d4d4e2e8"
+  },
+  "external/listed_bars/SPX291221C10400_daily.json": {
+   "bytes": 1199,
+   "file": "SPX291221C10400_daily.json",
+   "sha256": "0d59c7f8d54531c506cae44ed0b7c7d91c7a86e1c3f3cc6b261570e4202db40b"
+  },
+  "external/listed_bars/SPX291221C10600_daily.json": {
+   "bytes": 655,
+   "file": "SPX291221C10600_daily.json",
+   "sha256": "c0dc9f2151cf7457233a5ea6104fea95108827a3902fabfc17808179d0f7f22d"
+  },
+  "external/listed_bars/SPX291221C10800_daily.json": {
+   "bytes": 528,
+   "file": "SPX291221C10800_daily.json",
+   "sha256": "1fdaa9d8763d403fa41358e90856415c1f54b19cd8b9db712b19f540e090244d"
+  },
+  "external/listed_bars/SPX291221C11000_daily.json": {
+   "bytes": 2863,
+   "file": "SPX291221C11000_daily.json",
+   "sha256": "9457a529ca013b18abbdd0b8b05a0d651dfd83df682b4f772d8425fcff3a9bd6"
+  },
+  "external/listed_bars/SPX291221C12000_daily.json": {
+   "bytes": 4679,
+   "file": "SPX291221C12000_daily.json",
+   "sha256": "95819f7cadf19f42604700aa28cd97c6f7aa3381aa1b60b9c18b8c09a5e55db7"
+  },
+  "external/listed_bars/SPX291221C13000_daily.json": {
+   "bytes": 955,
+   "file": "SPX291221C13000_daily.json",
+   "sha256": "3567c1a95b2f629dbece3438765e1f56cb3ef142f45fc9b8c8f7fc03d9ef1df2"
+  },
+  "external/listed_bars/SPX291221C14000_daily.json": {
+   "bytes": 928,
+   "file": "SPX291221C14000_daily.json",
+   "sha256": "f912a78c20220b6f360388d4033c73a3491ed412291f9526f35fe9c512356354"
+  },
+  "external/listed_bars/SPX291221C15000_daily.json": {
+   "bytes": 1384,
+   "file": "SPX291221C15000_daily.json",
+   "sha256": "eea11b0f8b44f9878773619af418c9bd845bb2247394d3f4eb24cf1a389a6fb1"
+  },
+  "external/listed_bars/SPX291221C8000_daily.json": {
+   "bytes": 2859,
+   "file": "SPX291221C8000_daily.json",
+   "sha256": "910d3b109ef103b2a934f273c67ca15c2c54d4b6d10c047305907456a2eb677f"
+  },
+  "external/listed_bars/SPX291221C9000_daily.json": {
+   "bytes": 1894,
+   "file": "SPX291221C9000_daily.json",
+   "sha256": "27fcbe464f7bb54627dd4ab2f1e2d4e4f27d67cdc692338f4d392a4fa63ac125"
+  },
+  "external/listed_bars/SPX291221C9500_daily.json": {
+   "bytes": 769,
+   "file": "SPX291221C9500_daily.json",
+   "sha256": "a907ae800f9e57dd33bc38aa60c36e1322386f70976611758b8d93a0887f9269"
+  },
+  "external/listed_bars/SPX291221C9600_daily.json": {
+   "bytes": 1875,
+   "file": "SPX291221C9600_daily.json",
+   "sha256": "f8262a69a1df7a2080d2d9f7e8b81f25e0a23625b7ae9992872f1c86f4ffc9ba"
+  },
+  "external/listed_bars/SPX291221C9800_daily.json": {
+   "bytes": 642,
+   "file": "SPX291221C9800_daily.json",
+   "sha256": "220183f14abc330b8590ed3ef544683134995d6438fce2f22268e8553173aa0d"
+  },
+  "external/listed_spx_10000c_dec2029_daily.py": {
+   "bytes": 4881,
+   "file": "listed_spx_10000c_dec2029_daily.py",
+   "sha256": "a00757d203de7c4d93762359389af0bae72150f2275b417545f78209a5458dc4"
+  },
+  "raw/cboe/2026-10-17/VIX_History.csv": {
+   "bytes": 473839,
+   "file": "VIX_History.csv",
+   "sha256": "a9742d4deab98f7644bda10df92db0b6afbca17ccc8b64139c52ad2ca0963d42"
+  },
+  "raw/cboe/2026-10-21/VIX3M_History.csv": {
+   "bytes": 219223,
+   "file": "VIX3M_History.csv",
+   "sha256": "2ccde0d71a3d8a8efefaf2d5e80bb6a7c605715ff48c81efc2da5c4c63f8e7e3"
+  },
+  "raw/cboe/2026-10-21/VIX6M_History.csv": {
+   "bytes": 241255,
+   "file": "VIX6M_History.csv",
+   "sha256": "9950780e500dc1894d6ff419e476540dde7aec24aa077a72cee1222951a571d4"
+  },
+  "raw/cboe/2026-10-22/VIX1Y_History.csv": {
+   "bytes": 253801,
+   "file": "VIX1Y_History.csv",
+   "sha256": "2c0ccc38ad17156d8184f867d7c8d728cb87dd8632fb59c8acaaef28df5c1495"
+  },
+  "raw/external/2026-10-17/spy_dividends.csv": {
+   "bytes": 10359,
+   "file": "spy_dividends.csv",
+   "sha256": "308ba1fa312c9276d1058a2008523dd924b8777c9a9b8e0c123a2e3e6e560ba0"
+  },
+  "raw/treasury/2026-10-14/par_yield_curve_2024.csv": {
+   "bytes": 19098,
+   "file": "par_yield_curve_2024.csv",
+   "sha256": "6775840b76cd7fd41121f61d6f6c60184eca6b2ba49954ec7372c463cbeef34d"
+  },
+  "raw/treasury/2026-10-14/par_yield_curve_2025.csv": {
+   "bytes": 20155,
+   "file": "par_yield_curve_2025.csv",
+   "sha256": "cf2fa3da7f160384b63d2ead698532b1d76cd9f789ce4911e2304db85b14e6d5"
+  },
+  "raw/treasury/2026-10-22/par_yield_curve_2026.csv": {
+   "bytes": 16472,
+   "file": "par_yield_curve_2026.csv",
+   "sha256": "ff4aaf3d1bffb5f24e3e5bb81bcae30540a1e4bd60948f1012b32e9e658503a2"
+  }
+ },
+ "kind": "run manifest",
+ "name": "m5_parameters",
+ "output": {
+  "lines": 83,
+  "sha256": "af672122a626068caa191119f5c4662ce8dd936f7dcfad4f9879e698717cc295"
+ },
+ "seconds": 879.0,
+ "seeds": [],
+ "settings": {
+  "data_as_of": "2026-10-23"
+ },
+ "versions": {
+  "numba": "0.68.0",
+  "numpy": "2.5.3",
+  "pandas": "3.0.6",
+  "python": "3.13.15",
+  "scipy": "1.18.1",
+  "system": "Windows"
+ }
+}
