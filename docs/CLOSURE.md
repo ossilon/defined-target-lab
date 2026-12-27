@@ -17,6 +17,8 @@ this page and a frozen rule differ, the frozen rule wins.
 - The routine also gives a STOP if a fund document changes, if the option line changes, or if contracts per share move
   without a flow.
 - If the watch cannot read a new filing, a STOP on that day gives its link. Open the link and look for XX.
+- In its first run on real filings (December 2026), the watch read the filing list, but SEC refused the document (HTTP
+  403). So expect to open each link in a browser. The document was a supplement for another fund. It did not concern XX.
 - While the watch cannot see something, the daily note says so, and once a week a STOP asks for a check by hand.
 
 A STOP is a reason to read the filing. It is not proof. Read the filing before you do a step below.

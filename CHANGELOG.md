@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `docs/CLOSURE.md`: the closure watch had its first run on real filings. It read the filing list of the trust. SEC
+  refused the one document that it asked for (HTTP 403). The page now tells you to open each link in a browser.
+
 ## v0.3.1 (2026-12-25): the volatility release
 
 The release adds a volatility model, two guards and a study of the first sell-off. An independent audit found errors
